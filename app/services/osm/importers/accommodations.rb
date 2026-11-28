@@ -23,6 +23,11 @@ module Osm
       LODGING_AMENITIES = %w[restaurant bar cafe pub fast_food biergarten ice_cream nightclub spa].freeze
       NON_LODGING_VALUES = { "sport" => %w[scuba_diving diving free_diving],
                              "leisure" => %w[sports_centre marina water_park] }.freeze
+      # A name that says the place is mainly something else, for when OSM has
+      # the business as a separate point and tags the named one as lodging
+      # (Hersonissos's "Heraklion Diving Center": tourism=guest_house, with
+      # amenity=dive_centre on a node 25 m away).
+      NON_LODGING_NAME = /\b(diving|dive (center|centre)|scuba)\b/i
 
       # The same name this close is the same place mapped twice (often a node
       # and the building's outline). Names are compared without these words,
@@ -151,7 +156,7 @@ module Osm
         property.update_columns(changed) if changed.any?
       end
 
-      # "amenity=dive_centre" when the tags say the place is mainly something
+      # "amenity=dive_centre" (or "name=… Diving Center") when the tags say the place is mainly something
       # other than somewhere to stay.
       def non_lodging_tag(tags)
         key = NON_LODGING_KEYS.find { |k| tags[k].present? }
@@ -161,7 +166,7 @@ module Osm
         return "amenity=#{amenity}" if amenity && LODGING_AMENITIES.exclude?(amenity)
 
         NON_LODGING_VALUES.each { |k, values| return "#{k}=#{tags[k]}" if values.include?(tags[k]) }
-        nil
+        "name=#{tags['name']}" if tags["name"].to_s.match?(NON_LODGING_NAME)
       end
     end
   end

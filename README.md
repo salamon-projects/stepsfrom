@@ -72,7 +72,8 @@ The database connection reads `DB_HOST`, `DB_PORT`, `DB_USER` and `DB_PASSWORD`,
    version (`out geom meta`; who edited it is not kept), without touching
    `updated_at`. Two things keep an imported property off the site until an admin
    looks (admin view "Needs review"): a tag saying it is mainly something else
-   (`non_lodging_tag`, e.g. `amenity=dive_centre` or any `shop`; a hotel's
+   (`non_lodging_tag`, e.g. `amenity=dive_centre`, any `shop`, or a name with
+   "Diving"/"Dive Center"/"Scuba"; a hotel's
    restaurant or bar does not count), approved with "It is a place to stay"; and
    the same name within 60 m of another property, ignoring words such as "Hotel"
    or "Apartments" (`duplicate_of_id`: the one with a building outline, else the

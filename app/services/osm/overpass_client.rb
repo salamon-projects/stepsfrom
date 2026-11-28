@@ -14,6 +14,7 @@ module Osm
       https://overpass-api.de/api/interpreter
       https://overpass.private.coffee/api/interpreter
       https://overpass.kumi.systems/api/interpreter
+      https://maps.mail.ru/osm/tools/overpass/api/interpreter
     ].freeze
     RETRYABLE_STATUSES = [ 429, 502, 503, 504 ].freeze
     USER_AGENT = "stepsfrom/1.0 (+https://stepsfrom.com; waterfront verification)".freeze

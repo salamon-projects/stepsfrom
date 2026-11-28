@@ -267,6 +267,15 @@ RSpec.describe "OSM importers" do
       expect(Property.published).to eq([ diving ])
     end
 
+    it "holds a dive centre tagged only as lodging back by its name" do
+      element = Osm::Element.from_json("type" => "node", "id" => 803, "lat" => 43.3, "lon" => 17.02,
+                                       "tags" => { "tourism" => "guest_house", "name" => "Heraklion Diving Center" })
+
+      described_class.new(destination, client: instance_double(Osm::OverpassClient, query: [ element ])).call
+
+      expect(Property.sole.non_lodging_tag).to eq("name=Heraklion Diving Center")
+    end
+
     it "does not count a hotel's own restaurant as something else" do
       element = Osm::Element.from_json("type" => "node", "id" => 802, "lat" => 43.3, "lon" => 17.02,
                                        "tags" => { "tourism" => "hotel", "amenity" => "restaurant", "name" => "Hotel Konoba" })
