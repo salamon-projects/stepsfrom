@@ -330,6 +330,17 @@ RSpec.describe "Public pages" do
       expect(response).to redirect_to(property_path(hotel))
     end
 
+    it "moves the page of a repeat whose original was hidden to the nearest listed one of that name" do
+      node = create(:property, :direct, destination:, name: "Harma Boutique Hotel", hidden_at: Time.current)
+      lon, lat = offset(north_m: 80)
+      building = create(:property, :direct, destination:, name: "HARMA BOUTIQUE HOTEL", latitude: lat, longitude: lon)
+      repeat = create(:property, :direct, destination:, name: "Harma Boutique Hotel", duplicate_of: node)
+
+      get property_path(repeat)
+
+      expect(response).to redirect_to(property_path(building))
+    end
+
     it "shows the name in its own script under a transliterated one" do
       villa = create(:property, :direct, destination:, name: "Vila Rodon", local_name: "Βίλα Ρόδων")
 

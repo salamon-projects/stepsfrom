@@ -20,10 +20,23 @@ class PropertiesController < ApplicationController
   end
 
   # The same place mapped twice in OSM: its page moves to the one listed.
+  # When an admin hid that one in favour of another of the hotel's points
+  # (Harma Boutique Hotel: a node and, 79 m off, the building), it moves to
+  # the nearest listed property of the same name instead.
   def redirect_duplicate
     property = Property.where.not(duplicate_of_id: nil).find_by(slug: params[:id]) or return
-    original = Property.published.find_by(id: property.duplicate_of_id) or return
+    original = Property.published.find_by(id: property.duplicate_of_id) || same_name_nearby(property) or return
 
     redirect_to property_path(original), status: :moved_permanently
+  end
+
+  SAME_NAME_REDIRECT_M = 200
+
+  def same_name_nearby(property)
+    Property.published.where(destination_id: property.destination_id).where.not(id: property.id)
+            .where("lower(properties.name) = lower(?)", property.name)
+            .where("ST_DWithin(properties.lonlat, ?::geography, ?)", property.lonlat.as_text, SAME_NAME_REDIRECT_M)
+            .order(Arel.sql(ActiveRecord::Base.sanitize_sql_array([ "ST_Distance(properties.lonlat, ?::geography)", property.lonlat.as_text ])))
+            .first
   end
 end
