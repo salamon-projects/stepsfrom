@@ -35,4 +35,13 @@ RSpec.describe Listing do
 
     expect(listing.reload.reported_lonlat).to be_nil
   end
+
+  it "accepts only web addresses, even for a Stay22 link" do
+    property = create(:property)
+    %w[javascript://www.stay22.com/%0Aalert(1) data:text/html,hi].each do |url|
+      listing = build(:listing, property:, generator: "stay22", url:)
+      expect(listing).not_to be_valid
+      expect(listing.errors[:url]).to be_present
+    end
+  end
 end

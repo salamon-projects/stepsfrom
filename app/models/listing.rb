@@ -20,6 +20,7 @@ class Listing < ApplicationRecord
   validates :url, presence: true
   validates :provider, uniqueness: { scope: :property_id }
   validates :generator, inclusion: { in: GENERATORS }, allow_nil: true
+  validate :url_is_web_address
   validate :url_belongs_to_provider
 
   after_commit :reclassify_property, if: :saved_change_to_reported_lonlat?
@@ -70,6 +71,17 @@ class Listing < ApplicationRecord
     self.reported_latitude = reported_lonlat.y
     self.reported_longitude = reported_lonlat.x
     clear_attribute_changes(%i[reported_latitude reported_longitude])
+  end
+
+  # Only http(s): the URL becomes a link and a redirect, and another scheme
+  # (javascript:, data:) would run in the browser of whoever opens it.
+  def url_is_web_address
+    return if url.blank?
+
+    uri = URI.parse(url.strip)
+    errors.add(:url, :invalid) unless uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    errors.add(:url, :invalid)
   end
 
   def url_belongs_to_provider
