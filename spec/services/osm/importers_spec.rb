@@ -285,6 +285,20 @@ RSpec.describe "OSM importers" do
       expect(Property.sole.non_lodging_tag).to be_nil
     end
 
+    it "points every building of a hotel in a row at the one kept" do
+      elements = [ 0, 50, 100 ].each_with_index.map do |east_m, index|
+        lon, lat = offset(east_m:)
+        Osm::Element.from_json("type" => "node", "id" => 950 + index, "lat" => lat, "lon" => lon,
+                               "tags" => { "tourism" => "hotel", "name" => "Theo Star" })
+      end
+
+      described_class.new(destination, client: instance_double(Osm::OverpassClient, query: elements)).call
+
+      kept, *repeats = Property.order(:osm_id).to_a
+      expect(kept.duplicate_of_id).to be_nil
+      expect(repeats.map(&:duplicate_of_id)).to eq([ kept.id, kept.id ])
+    end
+
     it "lists a place mapped twice once, keeping the one with a building outline" do
       lon, lat = offset
       node = Osm::Element.from_json("type" => "node", "id" => 901, "lat" => lat, "lon" => lon,

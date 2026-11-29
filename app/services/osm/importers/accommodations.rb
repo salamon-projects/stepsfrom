@@ -69,7 +69,9 @@ module Osm
       # DUPLICATE_DISTANCE_M). The one
       # with a building outline, else the older one, is kept. A property an
       # admin edited is never marked, so clearing a mark by editing sticks.
-      # Written without touching updated_at, like the missing flag.
+      # A chain (buildings of one hotel in a row, each within the distance of
+      # the next) points every repeat at the one kept, so its page redirects
+      # there. Written without touching updated_at, like the missing flag.
       def flag_duplicates
         destination.properties.where(reviewed_at: nil).where.not(duplicate_of_id: nil).update_all(duplicate_of_id: nil)
         generic = "\\m(#{GENERIC_NAME_WORDS.join('|')})\\M"
@@ -93,6 +95,19 @@ module Osm
           FROM repeats WHERE properties.id = repeats.id
         SQL
         ActiveRecord::Base.connection.execute(sql)
+        collapse_duplicate_chains
+      end
+
+      def collapse_duplicate_chains
+        loop do
+          changed = ActiveRecord::Base.connection.update(ActiveRecord::Base.sanitize_sql_array([ <<~SQL, destination.id ]))
+            UPDATE properties SET duplicate_of_id = kept.duplicate_of_id
+            FROM properties kept
+            WHERE properties.duplicate_of_id = kept.id AND kept.duplicate_of_id IS NOT NULL
+              AND properties.destination_id = ?
+          SQL
+          break if changed.zero?
+        end
       end
 
       def selectors
