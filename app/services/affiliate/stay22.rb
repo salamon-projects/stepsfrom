@@ -6,6 +6,10 @@ module Affiliate
   module Stay22
     HOST = "www.stay22.com"
     STAY_PARAMS = %w[aid campaign checkin checkout adults children childrenAges].freeze
+    # What a link to a property's own page passes to Allez: link (the page,
+    # https://dev.stay22.com/docs/allez/parameters) and optionally hid (the
+    # site's id for it, https://dev.stay22.com/docs/allez/troubleshooting).
+    ALLEZ_DIRECT_PARAMS = %i[link].freeze
 
     def self.aid
       ENV["STAY22_AID"].presence
@@ -37,6 +41,18 @@ module Affiliate
       query.concat(stay_query(stay)) if stay
       uri.query = URI.encode_www_form(query)
       uri.to_s
+    end
+
+    # A visitor's link to the property's own page on a site (a matched
+    # listing), through Allez so the booking keeps our affiliate id.
+    def self.direct_url(endpoint, link:, hotel_id: nil, stay: nil, campaign: nil)
+      query = []
+      query << [ "aid", aid ] if aid
+      query << [ "link", link ] if ALLEZ_DIRECT_PARAMS.include?(:link)
+      query << [ "hid", hotel_id ] if ALLEZ_DIRECT_PARAMS.include?(:hid) && hotel_id.present?
+      query << [ "campaign", campaign_param(campaign) ] if campaign.present?
+      query.concat(stay_query(stay)) if stay
+      "https://#{HOST}/allez/#{endpoint}?#{URI.encode_www_form(query)}"
     end
 
     # Stay22's map of places to stay with live prices

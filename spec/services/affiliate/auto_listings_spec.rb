@@ -48,12 +48,16 @@ RSpec.describe Affiliate::AutoListings do
       expect(property.listings.find_by(provider: "agoda").url).to include("hotelname=Hotel+Riva+Makarska")
     end
 
-    it "creates unconfirmed links, and a confirmed one needs checking again once its link changes" do
+    it "creates unconfirmed links, and a confirmed one needs checking again once the property is renamed" do
       described_class.new.call
-      expect(property.listings).to all(have_attributes(confirmed_at: nil))
+      expect(property.listings).to all(have_attributes(confirmed_at: nil, ota_status: "unreviewed"))
 
       booking = property.listings.find_by(provider: "booking")
       booking.confirm!
+      described_class.new.call
+      expect(booking.reload).to be_confirmed
+
+      property.update!(lonlat: Geo.point(lon: property.longitude + 0.0001, lat: property.latitude))
       described_class.new.call
       expect(booking.reload).to be_confirmed
 

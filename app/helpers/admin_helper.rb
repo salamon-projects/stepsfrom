@@ -82,4 +82,20 @@ module AdminHelper
   def analytics_bar(value, max)
     tag.meter(value, value:, min: 0, max: [ max, 1 ].max, class: "analytics-bar", "aria-hidden": "true")
   end
+
+  # The booking site's own search for a property, for an admin looking it up
+  # by hand (opened directly, never through /go or Stay22).
+  def ota_search_url(listing)
+    property = listing.property
+    query = [ property.name, property.destination&.name ].compact.join(", ")
+    case listing.provider
+    when "booking" then "https://www.booking.com/searchresults.html?#{URI.encode_www_form(ss: query)}"
+    when "expedia" then "https://www.expedia.com/Hotel-Search?#{URI.encode_www_form(destination: query)}"
+    when "agoda" then "https://www.agoda.com/search?#{URI.encode_www_form(textToSearch: query)}"
+    end
+  end
+
+  def ota_status_badge(listing)
+    tag.span(listing.ota_status.humanize, class: [ "ota-status", "ota-status--#{listing.ota_status}" ])
+  end
 end

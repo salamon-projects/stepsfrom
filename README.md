@@ -101,8 +101,9 @@ The database connection reads `DB_HOST`, `DB_PORT`, `DB_USER` and `DB_PASSWORD`,
 4. **Listings.** Once `STAY22_AID` is set, every property gets automatic listings
    (see [Automatic listings](#automatic-listings)). For the properties that matter
    most, add or correct the property's own page on Booking.com, Expedia,
-   Hotels.com, Vrbo, Agoda or Trip.com: "Booking links" in the admin lists the
-   unchecked automatic links of listed stays, most clicked first. Optionally enter the position the site
+   Hotels.com, Vrbo, Agoda or Trip.com: "Booking links" in the admin is the queue
+   of each stay's page on Booking.com, Expedia and Agoda (see
+   [below](#each-stays-own-page-on-bookingcom-expedia-and-agoda)). Optionally enter the position the site
    shows. If it is more than 150 m from ours, the property is flagged.
 5. **Publish** the destination.
 
@@ -272,20 +273,75 @@ way to find it (`stay22` / `search_url` in `config/affiliates.yml`):
 
 Stay22 matches names approximately and a search shows a list, so automatic
 listings often land on a search of the area instead of the property (11 of 24 in
-a November 2026 check reached the right hotel). An automatic listing is therefore
-**unconfirmed** (`listings.confirmed_at` empty) until an admin checks it: the
-site then says "Search for it" and "Look it up on N booking sites" instead of
-"Check availability", and explains that the link opens a search. In the admin,
-"Booking links" lists the unconfirmed links of listed stays, most clicked first:
-open one, then press "It opens this property", or paste the property's own page
-(which makes it a normal listing that is never regenerated). A link that changes
-(the property's name or position did) needs confirming again. "Switch off" hides
-an automatic listing for good. Listings an admin entered are
-never touched. Automatic listings are refreshed after every OSM import and daily
-(`config/recurring.yml`); run `bin/rails affiliate:auto_listings[slug]` (or the
-Deploy workflow's `auto-listings` command) to do it now. Without `STAY22_AID` or
+a November 2026 check reached the right hotel). Automatic listings are
+refreshed after every OSM import and daily (`config/recurring.yml`); run
+`bin/rails affiliate:auto_listings[slug]` (or the Deploy workflow's
+`auto-listings` command) to do it now. "Switch off" hides an automatic listing
+for good. Listings an admin entered are never touched. Without `STAY22_AID` or
 a tracking URL nothing is created, and removing them removes the automatic
 listings again.
+
+### Each stay's own page on Booking.com, Expedia and Agoda
+
+Every listing on those three sites has an `ota_status` (`Listing::OTA_STATUSES`):
+
+| status | the button | `/go/:id` |
+|---|---|---|
+| `unreviewed` (new listings) | "Search on Booking.com", a search by name and position, with a note saying so | Stay22 Allez search, as before |
+| `uncertain` (a candidate page waits for an admin) | same as unreviewed | same |
+| `matched` (`canonical_url`, `ota_hotel_id`) | "Check prices" | Stay22 Allez with `link=` the property's page (`Affiliate::Stay22.direct_url`; `ALLEZ_DIRECT_PARAMS` can add `hid`), or the site's own tracking around the page once its programme is set up |
+| `missing` | not shown | 302 to the property page, no click logged |
+
+The heading names or counts only the buttons shown ("Check prices on
+Booking.com", "Compare prices on Booking.com and Agoda", "Compare prices on 3
+booking sites"; "Look it up on …" while none is matched). When every site is
+missing, the panel offers one search of the area instead ("Search stays near
+{name} on Booking.com", `/go/:id/nearby`). `config.x.ota_hide_unreviewed`
+(`config/application.rb`, per site, all false) can leave unreviewed and
+uncertain buttons out too, once a site's queue is worked down. Listings an
+admin entered are `matched`.
+
+**Audit import.** `db/data/ota_link_audit.csv` is an offline audit of every
+listed property on the three sites (Agoda by its public search and property
+coordinates, Expedia from Common Crawl copies and web searches, Booking.com by
+web search; see the CSV's `method` and `evidence`). `bin/rails
+ota_links:import[path]` (`OtaLinks::AuditImport`) loads it, keyed by `go_id`
+(the listing id) with the slug as fallback: `matched` with confidence ≥ 0.80
+becomes matched, `missing` ≥ 0.55 missing, `blocked`/`pending` unreviewed, the
+rest uncertain with the row's page or first candidate. A match made for
+another name or a point > 30 m away becomes uncertain. It never overwrites a
+listing an admin set (`match_source = "admin"`) or entered, and running it
+again changes nothing. The deploy that added it runs it once as a job
+(migration `20261202130000_import_ota_link_audit`); re-run it by hand after
+updating the CSV.
+
+**Admin queue.** "Booking links" shows one row per stay with a cell per site:
+status, confidence, the name and distance found, and the candidate or matched
+page, which opens on the site itself (not through `/go` or Stay22, so no click
+is counted). Confirm, paste the right page (`OtaLinks::UrlParser` keeps only
+`booking.com/hotel/{cc}/{slug}.html`, Expedia's `h{id}` and Agoda's property
+id, and refuses searches and city pages), mark missing (only after searching
+the site for it), or reset to unreviewed. Guide stays come first in guide
+order, then the most clicked; filters by site, status, destination,
+confidence; strong candidates first among uncertain ones. Counters at the top.
+
+**Invalidation.** A match holds for the name and point it was made for
+(`name_snapshot`, `lat_snapshot`, `lng_snapshot`). When a property is renamed or
+moves more than 30 m (`OtaLinks::Invalidation`), matched becomes uncertain
+(the page kept as the candidate) and missing becomes unreviewed.
+
+**Status and backfill.** `bin/rails ota_links:status` prints per-site counts
+(all, listed, in guides) and exits 1 while any listing is unreviewed.
+`bin/rails ota_links:backfill[ota]` (`OtaLinks::Backfill`,
+`OtaLinkBackfillJob`) walks unreviewed listings in queue order through a
+site's `OtaLinks::Resolver`; a failed lookup leaves the listing unreviewed with
+`last_error` (never missing) and the run stops after 9 failures in a row.
+**No resolvers exist yet** (TODO): new listings stay unreviewed (a search, as
+before) until an admin works them or a resolver is added. Before automating
+Agoda lookups, check with Agoda/Stay22 that they are allowed (or use Agoda's
+partner content feed); never mark Booking.com missing from its sitemaps alone;
+Expedia blocks servers. The Stay22 Direct Travel API must not be used to store
+hotel ids.
 
 In production these variables come from the repository's Actions **variables**
 (not secrets: they appear in links anyway): `STAY22_AID` and the

@@ -25,7 +25,7 @@
             = link_to "Imports", admin_imports_path
             = link_to admin_booking_links_path do
               Booking links
-              - if (unchecked = Listing.active.unconfirmed.joins(:property).merge(Property.published).count).positive?
+              - if (unchecked = Listing.active.otas.to_review.joins(:property).merge(Property.published).count).positive?
                 %span.flag= unchecked
             = link_to "Analytics", admin_analytics_path
           = link_to "View site", root_path

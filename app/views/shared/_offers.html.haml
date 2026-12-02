@@ -1,17 +1,30 @@
 -# locals: (offers:)
 -# With prices: the cheapest site as a deal block, then the others by price.
 -# Without: every site as a tile, and a prompt to add dates for prices.
--# A link nobody has confirmed opens this property's page (Listing#confirmed?)
--# says it searches the site, never that the stay is there.
+-# Only sites with a button are offered (Listing#shown?), and the heading
+-# names or counts exactly those. A link not matched to the property's own
+-# page (Listing#confirmed?) says it searches the site, never that the stay
+-# is there. A lone "nearby" offer (Offer#nearby) searches around the property
+-# when no site is known to have it.
 - link_options = { rel: "sponsored nofollow noopener", target: "_blank" }
 - if offers.empty?
   %p.offers__note= t("offers.none")
+- elsif offers.first.nearby
+  - listing = offers.first.listing
+  .offers.offers--unpriced.offers--nearby
+    %p.offers__heading= t("offers.nearby_heading", name: listing.property.name, provider: listing.provider_name)
+    %ul.offer-list.offer-list--tiles
+      %li.offer
+        = link_to nearby_outbound_path(listing, stay_params), class: "offer__link", **link_options do
+          %span.offer__provider= provider_mark(listing)
+          %span.offer__cta= t("offers.search_nearby")
+    %p.offers__note= t("offers.nearby_note")
 - else
   - best = offers.find(&:best)
   - others = offers - [ best ]
   .offers{ class: (best ? "offers--priced" : "offers--unpriced") }
     - unconfirmed = offers.reject { |offer| offer.listing.confirmed? }
-    %p.offers__heading= t(unconfirmed.empty? ? "offers.compare" : "offers.look_up", count: offers.size)
+    %p.offers__heading= offers_heading(offers)
     - if best
       - nights = current_stay.nights
       = link_to outbound_path(best.listing, stay_params), class: "offer__link offer-deal", **link_options do
@@ -21,7 +34,7 @@
         %span.offer-deal__meta
           = "#{nights} #{'night'.pluralize(nights)} ·"
           = t("offers.per_night", price: format_price(best.quote.total_cents / nights, best.quote.currency))
-        %span.offer-deal__cta= t(best.listing.confirmed? ? "offers.view_deal" : "offers.search_site")
+        %span.offer-deal__cta= best.listing.confirmed? ? t("offers.view_deal") : t("offers.search_on", provider: best.listing.provider_name)
       - if (saving = offers_saving(offers))
         %p.offers__saving= t("offers.saving", amount: format_price(saving, best.quote.currency))
     - elsif current_stay.nil?
@@ -35,7 +48,7 @@
               - if offer.quote
                 %span.offer__price= format_price(offer.quote.total_cents, offer.quote.currency)
               - else
-                %span.offer__cta= t(!offer.listing.confirmed? ? "offers.search_site" : current_stay ? "offers.check_price" : "offers.check_availability")
+                %span.offer__cta= offer.listing.confirmed? ? t("offers.check_prices") : t("offers.search_on", provider: offer.listing.provider_name)
     - if current_stay && offers.none?(&:quote) && prices_loading?
       %p.offers__note= t("offers.prices_loading")
     - elsif current_stay && offers.none?(&:quote)

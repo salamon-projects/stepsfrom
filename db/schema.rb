@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -75,6 +75,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_170000) do
     t.datetime "updated_at", null: false
     t.string "generator"
     t.datetime "confirmed_at"
+    t.string "ota_status", default: "unreviewed", null: false
+    t.string "ota_hotel_id"
+    t.string "canonical_url"
+    t.string "candidate_hotel_id"
+    t.string "candidate_url"
+    t.decimal "confidence", precision: 3, scale: 2
+    t.string "match_source"
+    t.text "evidence"
+    t.string "matched_name"
+    t.integer "distance_m"
+    t.string "confirmed_by"
+    t.datetime "checked_at"
+    t.integer "check_attempts", default: 0, null: false
+    t.datetime "next_check_at"
+    t.text "last_error"
+    t.string "name_snapshot"
+    t.float "lat_snapshot"
+    t.float "lng_snapshot"
+    t.index ["ota_status"], name: "index_listings_on_ota_status"
     t.index ["property_id", "provider"], name: "index_listings_on_property_id_and_provider", unique: true
     t.index ["property_id"], name: "index_listings_on_property_id"
   end

@@ -48,6 +48,12 @@ module Stepsfrom
     config.x.price_providers = ENV.fetch("PRICE_PROVIDERS", "").split(",").map(&:strip).compact_blank
     config.x.price_providers = %w[stay22] if config.x.price_providers.empty? && ENV["STAY22_API_KEY"].present?
 
+    # Booking-site buttons not yet matched to the property's own page
+    # (unreviewed or uncertain) open the site's search. Set a site to true to
+    # leave them out instead, once its admin queue is worked down; buttons a
+    # site is known not to have are always left out (Listing#shown?).
+    config.x.ota_hide_unreviewed = { booking: false, expedia: false, agoda: false }
+
     # Map tiles; the default is the OpenStreetMap tile server, which is fine for
     # low traffic but see https://operations.osmfoundation.org/policies/tiles/
     config.x.map_tile_url = ENV.fetch("MAP_TILE_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")

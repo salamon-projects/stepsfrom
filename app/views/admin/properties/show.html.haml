@@ -136,8 +136,10 @@
     - if @property.listings.any?(&:automatic?)
       %p.admin-hint
         Automatic listings find the property by name (a Stay22 link or a search on the site) and can land on the wrong
-        place. Open one: if it lands on this property, confirm it; otherwise edit it and paste the property's own page.
-        Until then the site says it searches for the stay. Switched-off ones stay off.
+        place. Find the property's own page on each site in
+        = link_to "Booking links", admin_booking_links_path(destination_id: @property.destination_id, status: "all")
+        (confirm, paste the page, or mark it missing from the site). Until then the site says it searches for the
+        stay. Switched-off ones stay off.
     .table-wrap
       %table.admin-table
         %thead
@@ -148,7 +150,7 @@
             %th Says beachfront
             %th Reported position
             %th Active
-            %th Confirmed
+            %th Its page
             %th
               %span.visually-hidden Actions
         %tbody
@@ -160,7 +162,10 @@
               %td= { true => "Yes", false => "No", nil => "?" }.fetch(listing.claims_beachfront)
               %td= listing.reported_lonlat ? "#{listing.reported_latitude.round(5)}, #{listing.reported_longitude.round(5)}" : "–"
               %td= listing.active? ? "Yes" : "No"
-              %td= listing.confirmed? ? "Yes" : "No"
+              %td
+                = ota_status_badge(listing)
+                - if listing.canonical_url.present?
+                  = external_link(listing.ota_hotel_id.presence || "page", listing.canonical_url)
               %td
                 .actions
                   = link_to "Edit", edit_admin_property_listing_path(@property, listing), class: "button button--small"

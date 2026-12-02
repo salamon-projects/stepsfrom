@@ -91,21 +91,26 @@ en:
       lake: the lake
 
   offers:
-    check_prices: Check prices on %{provider}
     view_on: View on %{provider}
     from_price: "%{price} on %{provider}"
     best_price: Best price
     compare:
-      one: Available on 1 booking site
-      other: Compare %{count} booking sites
+      named:
+        one: Check prices on %{provider}
+        two: Compare prices on %{provider} and %{other}
+      counted: Compare prices on %{count} booking sites
     look_up:
-      one: Look it up on 1 booking site
-      other: Look it up on %{count} booking sites
-    search_site: Search for it
-    search_note: "“Search for it” opens the booking site's search for this stay by name and location. If it shows a list, pick the stay from it."
+      named:
+        one: Look it up on %{provider}
+        two: Look it up on %{provider} and %{other}
+      counted: Look it up on %{count} booking sites
+    search_on: Search on %{provider}
+    search_note: "“Search on …” opens the booking site's search for this stay by name and location. If it shows a list, pick the stay from it."
+    check_prices: Check prices
     view_deal: View deal
-    check_price: Check price
-    check_availability: Check availability
+    nearby_heading: Search stays near %{name} on %{provider}
+    search_nearby: Search nearby stays
+    nearby_note: None of our booking sites is known to list this stay, so this opens a search of places to stay around it.
     per_night: "%{price} per night"
     saving: "%{amount} cheaper than the highest price we found"
     add_dates: Add dates to see prices

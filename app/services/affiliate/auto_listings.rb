@@ -8,8 +8,8 @@ module Affiliate
   # What an admin decided always wins: listings an admin entered are never
   # touched, an automatic listing an admin switched off stays off, and an
   # automatic listing whose URL an admin edited becomes the admin's. An
-  # automatic listing is unconfirmed (Listing#confirmed?) until an admin checks
-  # that it opens the property's own page.
+  # automatic listing is unconfirmed (Listing#confirmed?) until its page on the
+  # site is matched (the audit import or an admin in "Booking links").
   class AutoListings
     def initialize(properties = Property.all)
       @properties = properties
@@ -47,8 +47,9 @@ module Affiliate
         url = url_for(property, provider, generator)
         return if listing.url == url && listing.generator == generator
 
-        # A new link (the name or position changed) has to be checked again.
-        listing.update!(url:, generator:, confirmed_at: nil)
+        # The name or position changed. Whether its match still holds is
+        # decided when the property changes (OtaLinks::Invalidation).
+        listing.update!(url:, generator:)
         :updated
       end
     end

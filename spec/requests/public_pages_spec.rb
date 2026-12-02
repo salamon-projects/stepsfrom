@@ -131,8 +131,8 @@ RSpec.describe "Public pages" do
       get property_path(hotel)
 
       document = Nokogiri::HTML(response.body)
-      expect(document.at_css(".offers__heading").text).to eq("Look it up on 1 booking site")
-      expect(document.at_css("a.offer__link").text).to include("Search for it")
+      expect(document.at_css(".offers__heading").text).to eq("Look it up on Booking.com")
+      expect(document.at_css("a.offer__link").text).to include("Search on Booking.com")
       expect(document.css(".offers__note").map(&:text)).to include(a_string_including("opens the booking site's search"))
       expect(response.body).not_to include("Check availability")
     end

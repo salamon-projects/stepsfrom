@@ -4,18 +4,27 @@ class OutboundController < ApplicationController
   # Logged as an OutboundClick instead.
   skip_after_action :record_page_view
 
+  # A listing whose button is not shown (the site does not have the
+  # property) goes back to the property page, uncounted, never to the site.
   def show
     listing = Listing.active.includes(:property).find(params[:listing_id])
-    stay = current_stay
+    response.set_header("X-Robots-Tag", "noindex, nofollow")
+    return redirect_to property_path(listing.property) unless listing.shown?
 
-    OutboundClick.create!(
-      listing:, property: listing.property, provider: listing.provider,
-      check_in: stay&.check_in, check_out: stay&.check_out, adults: stay&.adults, children: stay&.children,
-      source_path: source_path
-    )
+    record_click(listing)
+    redirect_to Affiliate::LinkBuilder.new(listing, current_stay).url, allow_other_host: true
+  end
+
+  # Search the area around the property on a site (Stay22 by name and
+  # position), offered when no booking site is known to have it.
+  def nearby
+    listing = Listing.active.where(generator: "stay22").includes(property: :destination).find(params[:listing_id])
+    record_click(listing)
 
     response.set_header("X-Robots-Tag", "noindex, nofollow")
-    redirect_to Affiliate::LinkBuilder.new(listing, stay).url, allow_other_host: true
+    url = Affiliate::Stay22.outbound_url(listing.url, stay: current_stay,
+                                                      campaign: listing.property.destination&.slug)
+    redirect_to url, allow_other_host: true
   end
 
   # An activity site's search for a destination (config/activities.yml). Not
@@ -31,6 +40,15 @@ class OutboundController < ApplicationController
   end
 
   private
+
+  def record_click(listing)
+    stay = current_stay
+    OutboundClick.create!(
+      listing:, property: listing.property, provider: listing.provider,
+      check_in: stay&.check_in, check_out: stay&.check_out, adults: stay&.adults, children: stay&.children,
+      source_path: source_path
+    )
+  end
 
   # Path of the page the visitor clicked on, without host or query string.
   def source_path

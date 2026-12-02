@@ -54,6 +54,20 @@ module PropertiesHelper
     end
   end
 
+  # The heading over a property's booking buttons, naming or counting exactly
+  # the sites shown: "Check prices on Booking.com", "Compare prices on
+  # Booking.com and Agoda", "Compare prices on 3 booking sites". While none
+  # is matched to the property's own page, it says the buttons look it up.
+  def offers_heading(offers)
+    names = offers.map { |offer| offer.listing.provider_name }
+    scope = offers.any? { |offer| offer.listing.confirmed? } ? "compare" : "look_up"
+    if names.size <= 2
+      t("offers.#{scope}.named.#{names.size == 1 ? 'one' : 'two'}", provider: names.first, other: names.last)
+    else
+      t("offers.#{scope}.counted", count: names.size)
+    end
+  end
+
   # How much the best price saves against the highest one, when that is
   # worth mentioning.
   def offers_saving(offers)

@@ -27,6 +27,7 @@ class Property < ApplicationRecord
   validates :longitude, numericality: { in: -180..180 }, allow_nil: true
   validates :website, format: { with: WEBSITE_FORMAT }, allow_blank: true
 
+  after_update :invalidate_ota_links, if: -> { saved_change_to_name? || saved_change_to_lonlat? }
   after_commit :enqueue_classification, on: %i[create update], if: :geometry_changed?
 
   # Shown on the site: measured on the waterfront and inside its destination's
@@ -190,6 +191,11 @@ class Property < ApplicationRecord
   def forget_website_check
     self.website_checked_at = self.website_status = self.website_broken_at = nil
     self.website_failures = 0
+  end
+
+  # A booking-site match was made for the old name or position.
+  def invalidate_ota_links
+    OtaLinks::Invalidation.new(self, previous_name: name_before_last_save, previous_point: lonlat_before_last_save).call
   end
 
   def enqueue_classification

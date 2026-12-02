@@ -1,44 +1,110 @@
-- content_for :title, "Booking links to check"
+- content_for :title, "Booking links"
 
 .admin-page__header
-  %h1 Booking links to check
+  %h1 Booking links
 
 %p.admin-hint
-  Automatic links find a property by name and position, and often land on a search of the area instead of its page.
-  Until a link is confirmed, the site says it searches for the stay. Open each link: if it lands on this property,
-  confirm it; if not, paste the property’s own page on that site. Listed stays only, the most clicked first.
-  Opening a link here is not logged as a click.
+  Each listed stay’s page on Booking.com, Expedia and Agoda. Matched opens the stay’s own page (through Stay22 with
+  our id); unreviewed and uncertain buttons open a search of the site and say so; missing hides the button.
+  Open the candidate (it goes straight to the site, not through /go or Stay22, so no click is counted): if it is
+  this stay, confirm it; if not, paste the right page, or mark the stay missing from the site after searching for it
+  there. Guide stays come first, then the most clicked. A name change or a move of more than
+  = "#{OtaLinks::Invalidation::MAX_MOVE_M} m"
+  sends a match back here.
 
-- if @listings.empty?
-  %p Every listed stay’s booking links are confirmed.
+.table-wrap
+  %table.admin-table.ota-counts
+    %thead
+      %tr
+        %th Site
+        - Listing::OTA_STATUSES.each do |status|
+          %th= status.humanize
+        %th Guide stays
+    %tbody
+      - Listing::OTAS.each do |ota|
+        %tr
+          %th{ scope: "row" }= Affiliate::Provider.find(ota)&.name || ota
+          - Listing::OTA_STATUSES.each do |status|
+            %td= link_to number_with_delimiter(@status.all.dig(ota, status)), admin_booking_links_path(ota:, status:, stays: "all")
+          %td= Listing::OTA_STATUSES.map { |status| "#{@status.guides.dig(ota, status)} #{status}" }.join(" · ")
+
+= form_with url: admin_booking_links_path, method: :get, class: "admin-filters" do
+  .field
+    = label_tag :ota, "Site"
+    = select_tag :ota, options_for_select(Listing::OTAS.map { |ota| [ Affiliate::Provider.find(ota)&.name || ota, ota ] }, @filters[:ota]), include_blank: "All"
+  .field
+    = label_tag :status, "Status"
+    = select_tag :status, options_for_select(Admin::BookingLinksController::STATUSES.invert, @filters[:status])
+  .field
+    = label_tag :destination_id, "Destination"
+    = select_tag :destination_id, options_from_collection_for_select(@destinations, :id, :name, @filters[:destination_id]), include_blank: "All"
+  .field
+    = label_tag :min_confidence, "Confidence at least"
+    = number_field_tag :min_confidence, @filters[:min_confidence]&.to_s("F"), min: 0, max: 1, step: 0.05
+  .field
+    = label_tag :stays, "Stays"
+    = select_tag :stays, options_for_select({ "Listed on the site" => "listed", "In guides" => "guides", "All in the database" => "all" }, @filters[:stays])
+  = submit_tag "Filter", name: nil, class: "button"
+
+%p= pluralize(@pagy.count, "stay")
+
+- if @properties.empty?
+  %p Nothing to show for these filters.
 - else
-  %p= "#{@total} to check#{" (showing the first #{@listings.size})" if @total > @listings.size}."
   .table-wrap
-    %table.admin-table
+    %table.admin-table.ota-queue
       %thead
         %tr
-          %th Property
-          %th Site
-          %th Clicks
-          %th Link
-          %th Its own page on the site
-          %th
-            %span.visually-hidden Confirm
+          %th Stay
+          - Listing::OTAS.each do |ota|
+            %th= Affiliate::Provider.find(ota)&.name || ota
       %tbody
-        - @listings.each do |listing|
-          - property = listing.property
-          %tr
+        - @properties.each do |property|
+          %tr{ id: "property-#{property.id}" }
             %td
               = link_to property.name, admin_property_path(property)
               %br
               %small= property.destination.name
-            %td= listing.provider_name
-            %td= listing.clicks_count
-            %td= link_to "Open link", Affiliate::LinkBuilder.new(listing).url, target: "_blank", rel: "noopener noreferrer", class: "button button--small"
-            %td
-              = form_with model: listing, url: admin_property_listing_path(property, listing), method: :patch do |f|
-                = hidden_field_tag :return_to, admin_booking_links_path
-                = f.label :url, "#{listing.provider_name} page for #{property.name}", class: "visually-hidden"
-                = f.url_field :url, value: "", placeholder: "https://…", required: true
-                = f.submit "Save", class: "button button--small"
-            %td= button_to "It opens this property", confirm_admin_property_listing_path(property, listing), method: :patch, class: "button button--small"
+              - if (rank = @guide_ranks[property.id])
+                %br
+                %small= "Guide ##{rank}"
+            - Listing::OTAS.each do |ota|
+              - listing = property.active_listings.find { |l| l.provider == ota }
+              %td.ota-cell
+                - if listing.nil?
+                  %small No listing
+                - elsif !listing.automatic?
+                  = ota_status_badge(listing)
+                  %small Entered by an admin
+                  = link_to "Edit", edit_admin_property_listing_path(property, listing), class: "button button--small"
+                - else
+                  = ota_status_badge(listing)
+                  - if listing.confidence
+                    %small= "confidence #{listing.confidence.to_s('F')}"
+                  - if listing.set_by_admin?
+                    %small= "set by #{listing.confirmed_by || 'admin'}"
+                  - if listing.matched_name.present? || listing.distance_m
+                    %p.ota-cell__match
+                      = listing.matched_name
+                      - if listing.distance_m
+                        = "· #{number_with_delimiter(listing.distance_m)} m"
+                  - if (page = listing.canonical_url.presence || listing.candidate_url.presence)
+                    %p= link_to (listing.ota_matched? ? "Open its page" : "Open candidate"), page, target: "_blank", rel: "noopener noreferrer"
+                  - unless listing.ota_matched?
+                    %p= link_to "Search the site", ota_search_url(listing), target: "_blank", rel: "noopener noreferrer"
+                  - if listing.last_error.present?
+                    %small.ota-cell__error= listing.last_error.truncate(140)
+                  - elsif listing.evidence.present?
+                    %small{ title: listing.evidence }= listing.evidence.truncate(140)
+                  .ota-cell__actions
+                    - if listing.candidate_url.present?
+                      = button_to "Confirm", confirm_admin_booking_link_path(listing), method: :patch, class: "button button--small"
+                    - unless listing.ota_missing?
+                      = button_to "Mark missing", missing_admin_booking_link_path(listing), method: :patch, class: "button button--small"
+                    - unless listing.ota_unreviewed? && listing.match_source.nil?
+                      = button_to "Reset", reset_admin_booking_link_path(listing), method: :patch, class: "button button--small button--danger"
+                  = form_with url: paste_admin_booking_link_path(listing), method: :patch, class: "ota-cell__paste" do
+                    = label_tag "url_#{listing.id}", "Correct #{listing.provider_name} page for #{property.name}", class: "visually-hidden"
+                    = url_field_tag :url, nil, id: "url_#{listing.id}", placeholder: "Paste #{listing.provider_name} URL", required: true
+                    = submit_tag "Save", name: nil, class: "button button--small"
+  != @pagy.series_nav if @pagy.pages > 1

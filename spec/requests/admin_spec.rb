@@ -257,29 +257,6 @@ RSpec.describe "Admin" do
       expect(listing).to be_confirmed
     end
 
-    it "lists unchecked automatic links of listed stays, most clicked first, to confirm or replace" do
-      quiet = create(:property, :direct, destination:, name: "Quiet Rooms")
-      clicked = create(:listing, property:, generator: "stay22", url: Affiliate::Stay22.listing_url(property, "booking"))
-      other = create(:listing, property: quiet, generator: "stay22", url: Affiliate::Stay22.listing_url(quiet, "booking"))
-      create(:listing, property:, provider: "agoda", url: "https://www.agoda.com/x/hotel/y.html")
-      OutboundClick.create!(listing: clicked, property:, provider: "booking")
-
-      get admin_booking_links_path
-      rows = Nokogiri::HTML(response.body).css("tbody tr")
-      expect(rows.map { |row| row.at_css("td a").text }).to eq([ property.name, "Quiet Rooms" ])
-
-      patch confirm_admin_property_listing_path(property, clicked)
-      expect(clicked.reload).to be_confirmed
-
-      patch admin_property_listing_path(quiet, other),
-            params: { return_to: admin_booking_links_path, listing: { url: "https://www.booking.com/hotel/hr/quiet.html" } }
-      expect(response).to redirect_to(admin_booking_links_path)
-      expect(other.reload).to have_attributes(generator: nil, confirmed?: true)
-
-      get admin_booking_links_path
-      expect(response.body).to include("Every listed stay’s booking links are confirmed.")
-    end
-
     it "switches an automatic listing off instead of deleting it, so it is not made again" do
       listing = create(:listing, property:, generator: "stay22", url: Affiliate::Stay22.listing_url(property, "booking"))
 

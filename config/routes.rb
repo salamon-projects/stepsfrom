@@ -15,6 +15,8 @@ Rails.application.routes.draw do
 
   # Outbound click to a booking site; logged, then redirected.
   get "go/:listing_id", to: "outbound#show", as: :outbound
+  # A search of the area around a property no booking site is known to have.
+  get "go/:listing_id/nearby", to: "outbound#nearby", as: :nearby_outbound
   # Outbound click to an activity site's search for a destination.
   get "go/activities/:provider/:destination_id", to: "outbound#activities", as: :activities_outbound
 
@@ -46,7 +48,14 @@ Rails.application.routes.draw do
         patch :confirm, on: :member
       end
     end
-    resources :booking_links, only: :index
+    resources :booking_links, only: :index do
+      member do
+        patch :confirm
+        patch :paste
+        patch :missing
+        patch :reset
+      end
+    end
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
