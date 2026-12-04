@@ -444,7 +444,10 @@ Not counted: other methods and statuses, non-HTML responses, `/admin`, `/go`
 (`?priced=1`), requests sending `DNT: 1` or `Sec-GPC: 1`, and user agents that
 are empty or match the bot list in `config/analytics.yml` (search engines, SEO
 tools, link previews, AI crawlers, monitors, HTTP libraries, headless
-browsers; add a word there to exclude another). Recording is a single
+browsers; add a word there to exclude another), and scripts that borrow a
+browser's user agent but not its headers (no `Accept-Language`, or Chrome, Edge
+or Firefox without `Sec-Fetch-Mode`; only whether the headers are present is
+checked). Recording is a single
 `INSERT`; if it fails the error is logged and the page is served anyway.
 
 Page views are deleted after 180 days by a daily job (`PurgePageViewsJob`,
@@ -459,8 +462,10 @@ page states it.
   changes daily, someone who comes back on three days counts three times, and
   two people sharing an IP address and browser on the same day count once.
 - *Click-outs per page view* divides all logged click-outs (booking and activity
-  sites) by page views. Bots that follow `/go` links despite `robots.txt` are
-  not filtered out of `outbound_clicks`, so this can read a little high.
+  sites) by page views. A click-out is logged only when it was made on one of
+  our pages (the browser sends it as the referrer) and passes the same bot
+  check as page views; crawlers and link checkers opening `/go` links directly
+  are redirected but not counted.
 - *Top referrers* shows only hosts; many apps and private browsing send none,
   so direct visits are undercounted there.
 - *Things to do* lists clicks on the activity sites (`/go/activities/...`),

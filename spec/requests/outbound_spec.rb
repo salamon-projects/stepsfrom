@@ -7,7 +7,7 @@ RSpec.describe "Outbound clicks" do
   it "logs the click and redirects with the stay filled in" do
     expect {
       get outbound_path(listing, check_in: check_in.iso8601, check_out: (check_in + 3).iso8601, adults: 2),
-          headers: { "Referer" => "http://www.example.com/destinations/makarska?sort=price" }
+          headers: browser_headers("http://www.example.com/destinations/makarska?sort=price")
     }.to change(OutboundClick, :count).by(1)
 
     expect(response).to have_http_status(:found)
@@ -22,23 +22,34 @@ RSpec.describe "Outbound clicks" do
 
   it "passes children and their ages on" do
     get outbound_path(listing, check_in: check_in.iso8601, check_out: (check_in + 3).iso8601, adults: 2,
-                               children: 1, child_ages: [ 7 ])
+                               children: 1, child_ages: [ 7 ]), headers: browser_headers
 
     expect(response.location).to include("group_children=1", "age=7")
     expect(OutboundClick.last.children).to eq(1)
   end
 
   it "redirects without dates when none are given" do
-    get outbound_path(listing)
+    get outbound_path(listing), headers: browser_headers
 
     expect(response.location).to eq("https://www.booking.com/hotel/hr/sample.html")
     expect(OutboundClick.last.check_in).to be_nil
   end
 
-  it "does not record foreign referers" do
-    get outbound_path(listing), headers: { "Referer" => "https://elsewhere.example/page" }
+  it "redirects but does not count a click that did not come from one of our pages" do
+    expect { get outbound_path(listing), headers: browser_headers("https://elsewhere.example/page") }
+      .not_to change(OutboundClick, :count)
+    expect { get outbound_path(listing), headers: browser_headers.except("Referer") }.not_to change(OutboundClick, :count)
 
-    expect(OutboundClick.last.source_path).to be_nil
+    expect(response.location).to eq("https://www.booking.com/hotel/hr/sample.html")
+  end
+
+  it "redirects but does not count a click by a script or crawler" do
+    [ browser_headers.merge("User-Agent" => "python-requests/2.32.3"),
+      browser_headers.except("Accept-Language"),
+      browser_headers.except("Sec-Fetch-Mode") ].each do |headers|
+      expect { get outbound_path(listing), headers: }.not_to change(OutboundClick, :count)
+      expect(response).to have_http_status(:found)
+    end
   end
 
   it "returns 404 for inactive listings" do
@@ -55,7 +66,8 @@ RSpec.describe "Outbound clicks" do
     stay22 = create(:listing, property:, provider: "expedia", generator: "stay22",
                                      url: Affiliate::Stay22.listing_url(property, "expedia"))
 
-    get outbound_path(stay22, check_in: check_in.iso8601, check_out: (check_in + 3).iso8601, adults: 2)
+    get outbound_path(stay22, check_in: check_in.iso8601, check_out: (check_in + 3).iso8601, adults: 2),
+        headers: browser_headers
 
     expect(response.location).to start_with("https://www.stay22.com/allez/expedia?")
     expect(response.location).to include("aid=stepsfrom", "hotelname=Hotel+Riva", "checkin=#{check_in.iso8601}")

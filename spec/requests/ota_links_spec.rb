@@ -35,7 +35,7 @@ RSpec.describe "Booking links to a property's own page" do
     it "sends a matched listing to its own page through Stay22" do
       listing = automatic("booking", "matched")
 
-      expect { get outbound_path(listing) }.to change(OutboundClick, :count).by(1)
+      expect { get outbound_path(listing), headers: browser_headers }.to change(OutboundClick, :count).by(1)
 
       expect(response.location).to eq("https://www.stay22.com/allez/booking?aid=stepsfrom&link=#{CGI.escape('https://www.booking.com/hotel/hr/riva.html')}&campaign=hvar")
     end
@@ -140,7 +140,7 @@ RSpec.describe "Booking links to a property's own page" do
       expect(links.first.text).to include("Search nearby stays")
       expect(panel.text).to include("opens a search of places to stay around it")
 
-      expect { get nearby_outbound_path(listing) }.to change(OutboundClick, :count).by(1)
+      expect { get nearby_outbound_path(listing), headers: browser_headers }.to change(OutboundClick, :count).by(1)
       expect(response.location).to start_with("https://www.stay22.com/allez/booking?")
       expect(response.location).to include("hotelname=Hotel+Riva", "lat=", "lng=", "aid=stepsfrom")
     end

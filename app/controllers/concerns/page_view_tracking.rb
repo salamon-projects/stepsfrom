@@ -1,5 +1,5 @@
 # Counts successful HTML page views of the public site, server-side and
-# without cookies (see PageView). Bots, Do-Not-Track / Global Privacy Control
+# without cookies (see PageView). Bots (PageView.automated?), Do-Not-Track / Global Privacy Control
 # requests, prefetches, the automatic reload that shows fresh prices, and the
 # admin, outbound redirects and machine-readable paths are not counted.
 # Recording is one INSERT; any error is logged and swallowed so it can never
@@ -30,7 +30,7 @@ module PageViewTracking
       !request.path.match?(SKIPPED_PATHS) &&
       request.query_parameters["priced"].blank? &&
       !opted_out? && !prefetch? &&
-      !PageView.bot?(request.user_agent)
+      !PageView.automated?(request)
   end
 
   def opted_out?

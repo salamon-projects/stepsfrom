@@ -11,6 +11,9 @@ class PageView < ApplicationRecord
   MOBILE_PATTERN = /Mobi|Android|iPhone|iPad|iPod/i
   # Cloudflare's codes for unknown (XX) and Tor (T1) are not countries.
   COUNTRY_PATTERN = /\A(?!XX|T1)[A-Z]{2}\z/
+  # Browsers that have sent Sec-Fetch-* headers on every request for years
+  # (Chrome and Edge since 2020, Firefox since 2021).
+  FETCH_METADATA_BROWSERS = %r{Chrome/|Chromium/|Edg/|Firefox/}
 
   class << self
     # Attributes for a page view of the request, at time.
@@ -58,6 +61,18 @@ class PageView < ApplicationRecord
     # (config/analytics.yml), and requests without a user agent.
     def bot?(user_agent)
       user_agent.blank? || bot_pattern.match?(user_agent)
+    end
+
+    # A bot by its user agent, or a script that borrows a browser's user
+    # agent but not its headers: every browser sends Accept-Language, and
+    # Chrome, Edge and Firefox also send Sec-Fetch-Mode. Only the headers'
+    # presence is looked at; nothing from them is stored.
+    def automated?(request)
+      user_agent = request.user_agent
+      return true if bot?(user_agent)
+      return true if request.headers["Accept-Language"].blank?
+
+      user_agent.match?(FETCH_METADATA_BROWSERS) && request.headers["Sec-Fetch-Mode"].blank?
     end
 
     # PAGE_VIEW_RETENTION_DAYS when it is a positive whole number, else

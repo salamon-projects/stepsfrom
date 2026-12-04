@@ -5,7 +5,7 @@ RSpec.describe "Page view counting" do
   let(:phone) { "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1" }
 
   def visit_page(path = privacy_path, headers: {}, **options)
-    get path, headers: { "User-Agent" => browser }.merge(headers), **options
+    get path, headers: { "User-Agent" => browser, "Accept-Language" => "en-GB,en;q=0.9", "Sec-Fetch-Mode" => "navigate" }.merge(headers), **options
   end
 
   it "records a page view of a normal page without the IP address or user agent" do
@@ -68,6 +68,19 @@ RSpec.describe "Page view counting" do
 
       expect(response).to have_http_status(:ok)
       expect(PageView.count).to eq(0)
+    end
+
+    it "skips scripts that borrow a browser's user agent but not its headers" do
+      visit_page headers: { "Accept-Language" => nil }
+      visit_page headers: { "Sec-Fetch-Mode" => nil }
+      chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+      visit_page headers: { "User-Agent" => chrome, "Sec-Fetch-Mode" => nil }
+
+      expect(PageView.count).to eq(0)
+    end
+
+    it "counts Safari, which may not send Sec-Fetch-Mode" do
+      expect { visit_page headers: { "User-Agent" => phone, "Sec-Fetch-Mode" => nil } }.to change(PageView, :count).by(1)
     end
 
     it "skips Do Not Track and Global Privacy Control requests" do

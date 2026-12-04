@@ -1,4 +1,4 @@
-# Logs a click-out and redirects to the booking site (through the affiliate
+# Logs a click-out (count_click?) and redirects to the booking site (through the affiliate
 # tracking URL when configured).
 class OutboundController < ApplicationController
   # Logged as an OutboundClick instead.
@@ -33,7 +33,8 @@ class OutboundController < ApplicationController
     provider = Affiliate::Activities.find_configured(params[:provider]) or raise ActiveRecord::RecordNotFound
     destination = Destination.published.find_by!(slug: params[:destination_id])
 
-    OutboundClick.create!(provider: provider.key, source_path:)
+    path = source_path
+    OutboundClick.create!(provider: provider.key, source_path: path) if count_click?(path)
 
     response.set_header("X-Robots-Tag", "noindex, nofollow")
     redirect_to provider.url(destination), allow_other_host: true
@@ -42,12 +43,22 @@ class OutboundController < ApplicationController
   private
 
   def record_click(listing)
+    path = source_path
+    return unless count_click?(path)
+
     stay = current_stay
     OutboundClick.create!(
       listing:, property: listing.property, provider: listing.provider,
       check_in: stay&.check_in, check_out: stay&.check_out, adults: stay&.adults, children: stay&.children,
-      source_path: source_path
+      source_path: path
     )
+  end
+
+  # Only a click made on one of our pages (the browser sends it as the
+  # referrer) by something that looks like a browser; a crawler or link
+  # checker opening /go links directly still gets redirected, uncounted.
+  def count_click?(path)
+    path.present? && !PageView.automated?(request)
   end
 
   # Path of the page the visitor clicked on, without host or query string.

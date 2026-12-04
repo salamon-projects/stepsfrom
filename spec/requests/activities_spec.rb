@@ -92,7 +92,7 @@ RSpec.describe "Things to do (activity sites)" do
 
       expect {
         get activities_outbound_path("getyourguide", destination),
-            headers: { "Referer" => "http://www.example.com/guides/#{guide_slug}?adults=2" }
+            headers: browser_headers("http://www.example.com/guides/#{guide_slug}?adults=2")
       }.to change(OutboundClick, :count).by(1)
 
       expect(response).to have_http_status(:found)
@@ -105,7 +105,7 @@ RSpec.describe "Things to do (activity sites)" do
     it "redirects to Viator's search with pid, mcid, medium and campaign" do
       with_env("VIATOR_PID" => "P00012345", "VIATOR_MCID" => "42383")
 
-      get activities_outbound_path("viator", destination)
+      get activities_outbound_path("viator", destination), headers: browser_headers
 
       expect(response.location).to eq("https://www.viator.com/searchResults/all?text=Hvar&pid=P00012345&mcid=42383&medium=link&campaign=hvar")
       expect(OutboundClick.last).to have_attributes(provider: "viator", listing: nil, property: nil)
