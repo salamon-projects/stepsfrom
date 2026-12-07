@@ -309,11 +309,17 @@ ota_links:import[path]` (`OtaLinks::AuditImport`) loads it, keyed by `go_id`
 (the listing id) with the slug as fallback: `matched` with confidence ≥ 0.80
 becomes matched, `missing` ≥ 0.55 missing, `blocked`/`pending` unreviewed, the
 rest uncertain with the row's page or first candidate. A match made for
-another name or a point > 30 m away becomes uncertain. It never overwrites a
-listing an admin set (`match_source = "admin"`) or entered, and running it
-again changes nothing. The deploy that added it runs it once as a job
-(migration `20261202130000_import_ota_link_audit`); re-run it by hand after
-updating the CSV.
+another name or a point > 30 m away becomes uncertain. Every other automatic
+listing follows the file, so an updated audit upgrades what an earlier import
+wrote (uncertain to matched, a refreshed page or confidence, uncertain to
+missing); a listing already matched that the file now calls uncertain stays
+matched if the row points at the same page. It never overwrites a listing an
+admin set (`match_source = "admin"`: confirmed, pasted, marked missing) or
+entered, and running it again changes nothing. Each deploy that changes the
+CSV runs it once as a job from a migration
+(`20261202130000_import_ota_link_audit`, `20261207120000_reimport_ota_link_audit`
+for the 2026-12-07 audit); do the same for the next update, or re-run it by
+hand.
 
 **Admin queue.** "Booking links" shows one row per stay with a cell per site:
 status, confidence, the name and distance found, and the candidate or matched

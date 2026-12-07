@@ -96,6 +96,93 @@ RSpec.describe OtaLinks::AuditImport do
     expect(counts["admin_kept"]).to eq(2)
   end
 
+  describe "importing an updated audit over an earlier one" do
+    let(:riva_page) { "https://www.booking.com/hotel/hr/riva.html" }
+
+    def riva_booking_row(status, confidence, **values)
+      row(riva, riva_booking, "booking", status, confidence, "checked_at" => "2026-12-07T16:52:12+02:00", **values)
+    end
+
+    it "upgrades rows it imported before: uncertain to matched, a refreshed match, uncertain to missing" do
+      described_class.new(write(rows)).call
+      expect([ riva_expedia, dalmacija_booking, dalmacija_agoda ].map { |listing| listing.reload.ota_status })
+        .to eq(%w[uncertain uncertain uncertain])
+
+      updated = [
+        riva_booking_row("matched", "0.95", "provider_id" => "hr/riva-hvar",
+                         "direct_url" => "https://www.booking.com/hotel/hr/riva-hvar.html", "ota_name" => "Riva Hvar"),
+        row(riva, riva_expedia, "expedia", "matched", "0.85", "provider_id" => "1467970",
+            "direct_url" => "https://www.expedia.com/h1467970.Hotel-Information"),
+        row(dalmacija, dalmacija_booking, "booking", "missing", "0.6"),
+        row(dalmacija, dalmacija_agoda, "agoda", "matched", "0.9", "provider_id" => "67403588",
+            "direct_url" => "https://www.agoda.com/search?selectedproperty=67403588&hotel=67403588")
+      ]
+      counts = described_class.new(write(updated)).call
+
+      expect(riva_booking.reload).to have_attributes(
+        ota_status: "matched", ota_hotel_id: "hr/riva-hvar", canonical_url: "https://www.booking.com/hotel/hr/riva-hvar.html",
+        confidence: BigDecimal("0.95"), matched_name: "Riva Hvar", confirmed_at: Time.zone.parse("2026-12-07T16:52:12+02:00")
+      )
+      expect(riva_expedia.reload).to have_attributes(ota_status: "matched", ota_hotel_id: "1467970", candidate_url: nil,
+                                                     canonical_url: "https://www.expedia.com/h1467970.Hotel-Information")
+      expect(dalmacija_booking.reload).to have_attributes(ota_status: "missing")
+      expect(dalmacija_agoda.reload).to have_attributes(ota_status: "matched", ota_hotel_id: "67403588", candidate_hotel_id: nil)
+      expect(counts).to include("applied" => 4)
+    end
+
+    it "keeps a match the audit now calls uncertain when the row points at the same page" do
+      described_class.new(write(rows.first(1))).call
+      before = riva_booking.reload.attributes
+
+      counts = described_class.new(write([ riva_booking_row("uncertain", "0.6", "provider_id" => "hr/riva",
+                                                            "direct_url" => riva_page) ])).call
+
+      expect(riva_booking.reload.attributes).to eq(before)
+      expect(riva_booking).to have_attributes(ota_status: "matched", canonical_url: riva_page)
+      expect(counts).to include("matches_kept" => 1)
+      expect(counts["applied"]).to eq(0)
+    end
+
+    it "applies an uncertain row with another page, or none, over an earlier match" do
+      described_class.new(write(rows.first(1))).call
+
+      described_class.new(write([ riva_booking_row("uncertain", "0.5", "direct_url" => "https://www.booking.com/hotel/hr/riva-2.html") ])).call
+      expect(riva_booking.reload).to have_attributes(ota_status: "uncertain", canonical_url: nil, ota_hotel_id: nil,
+                                                     candidate_url: "https://www.booking.com/hotel/hr/riva-2.html")
+
+      described_class.new(write(rows.first(1))).call
+      described_class.new(write([ riva_booking_row("uncertain", "0.4") ])).call
+      expect(riva_booking.reload).to have_attributes(ota_status: "uncertain", canonical_url: nil, candidate_url: nil)
+    end
+
+    it "does not keep a match for a property renamed since" do
+      described_class.new(write(rows.first(1))).call
+      riva.update_columns(name: "Hotel Riva Hvar")
+
+      described_class.new(write([ riva_booking_row("uncertain", "0.6", "name" => "Hotel Riva", "direct_url" => riva_page) ])).call
+
+      expect(riva_booking.reload).to have_attributes(ota_status: "uncertain", candidate_url: riva_page, canonical_url: nil)
+    end
+
+    it "never overwrites what an admin confirmed, pasted or marked" do
+      described_class.new(write(rows)).call
+      riva_expedia.reload.confirm!
+      dalmacija_agoda.reload.paste!("https://www.agoda.com/search?selectedproperty=1234&hotel=1234")
+      dalmacija_booking.reload.mark_missing!
+      before = Listing.order(:id).map(&:attributes)
+
+      updated = [
+        row(riva, riva_expedia, "expedia", "missing", "0.9"),
+        row(dalmacija, dalmacija_agoda, "agoda", "matched", "0.9", "provider_id" => "67403588"),
+        row(dalmacija, dalmacija_booking, "booking", "matched", "0.9", "direct_url" => "https://www.booking.com/hotel/hr/dalmacija.html")
+      ]
+      counts = described_class.new(write(updated)).call
+
+      expect(Listing.order(:id).map(&:attributes)).to eq(before)
+      expect(counts).to include("admin_kept" => 3)
+    end
+  end
+
   it "sends a match made for another name or point to the queue" do
     path = write(rows.first(1))
     riva.update!(name: "Hotel Riva Hvar")

@@ -4,7 +4,10 @@ module OtaLinks
   # Loads the offline audit of every listed property on Booking.com, Expedia
   # and Agoda (db/data/ota_link_audit.csv) into the listings. Safe to run
   # again: the same file gives the same rows, and a listing an admin set
-  # (match_source "admin") or entered is never overwritten.
+  # (match_source "admin") or entered is never overwritten. Every other
+  # automatic listing follows the file, so an updated audit upgrades earlier
+  # imports (uncertain to matched, a refreshed page or confidence, uncertain
+  # to missing).
   #
   # A row finds its listing by go_id (the id behind /go/:id), checked against
   # the row's slug and site, else by slug and site. Its status becomes:
@@ -16,6 +19,10 @@ module OtaLinks
   #   admin to confirm.
   # A match made for another name, or a point more than
   # Invalidation::MAX_MOVE_M away, becomes uncertain too.
+  #
+  # A listing already matched that the file now calls uncertain stays matched
+  # when the row's page is the one it is matched to (the audit only grew less
+  # sure); with another page, or none, the row applies.
   class AuditImport
     DEFAULT_PATH = Rails.root.join("db/data/ota_link_audit.csv")
     MATCH_MIN = BigDecimal("0.80")
@@ -30,7 +37,7 @@ module OtaLinks
 
     # Returns the counts: per site, the status each row maps to
     # ("booking.matched"), and how rows were applied (applied, unchanged,
-    # admin_kept, not_found, invalid).
+    # admin_kept, matches_kept, not_found, invalid).
     def call
       @counts = Hash.new(0)
       rows = CSV.read(@path, headers: true)
@@ -49,7 +56,7 @@ module OtaLinks
       lines << "low-confidence matches sent to uncertain: #{@counts['low_confidence_matches']}"
       lines << "matches made for another name or position, sent to uncertain: #{@counts['stale_matches']}"
       lines << "missing (button hidden): #{Listing::OTAS.map { |ota| "#{ota} #{@counts["#{ota}.missing"]}" }.join(', ')}"
-      lines << %w[applied unchanged admin_kept not_found invalid].map { |key| "#{@counts[key]} #{key.tr('_', ' ')}" }.join(", ")
+      lines << %w[applied unchanged admin_kept matches_kept not_found invalid].map { |key| "#{@counts[key]} #{key.tr('_', ' ')}" }.join(", ")
       lines.join("\n")
     end
 
@@ -65,6 +72,8 @@ module OtaLinks
       listing = find_listing(row, ota)
       return @counts["not_found"] += 1 unless listing
       return @counts["admin_kept"] += 1 if listing.set_by_admin? || !listing.automatic?
+
+      return @counts["matches_kept"] += 1 if same_match?(listing, row, attributes)
 
       attributes = stale_match_to_uncertain(listing.property, row, attributes)
       listing.assign_attributes(attributes)
@@ -149,19 +158,28 @@ module OtaLinks
       OtaLinks::UrlParser.parse(ota, candidate["url"]) || OtaLinks::UrlParser.parse(ota, candidate["id"].to_s)
     end
 
+    # A matched listing the row calls uncertain while pointing at the same page,
+    # for the property as it is now.
+    def same_match?(listing, row, attributes)
+      listing.ota_matched? && attributes[:ota_status] == "uncertain" && listing.canonical_url.present? &&
+        attributes[:candidate_url] == listing.canonical_url && !stale?(listing.property, row, attributes)
+    end
+
     # The audit matched the name and point it saw; a property renamed or moved
     # since needs a new look.
     def stale_match_to_uncertain(property, row, attributes)
-      return attributes unless attributes[:ota_status] == "matched"
-
-      lat, lng = attributes.values_at(:lat_snapshot, :lng_snapshot)
-      moved = lat && lng && property.lonlat &&
-              Invalidation.distance_m(lat, lng, property.lonlat.y, property.lonlat.x) > Invalidation::MAX_MOVE_M
-      return attributes unless moved || (row["name"].present? && row["name"] != property.name)
+      return attributes unless attributes[:ota_status] == "matched" && stale?(property, row, attributes)
 
       @counts["stale_matches"] += 1
       attributes.merge(ota_status: "uncertain", candidate_hotel_id: attributes[:ota_hotel_id],
                        candidate_url: attributes[:canonical_url], ota_hotel_id: nil, canonical_url: nil, confirmed_at: nil)
+    end
+
+    def stale?(property, row, attributes)
+      lat, lng = attributes.values_at(:lat_snapshot, :lng_snapshot)
+      moved = lat && lng && property.lonlat &&
+              Invalidation.distance_m(lat, lng, property.lonlat.y, property.lonlat.x) > Invalidation::MAX_MOVE_M
+      moved || (row["name"].present? && row["name"] != property.name)
     end
 
     def decimal(value)
