@@ -73,6 +73,16 @@
     text-wrap: pretty;
   }
 
+  // The destination's figures in plain sentences (destination_facts).
+  &__facts {
+    max-width: 46rem;
+    margin: 0;
+    color: rgba($white, 0.72);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
   &__meta {
     display: flex;
     flex-wrap: wrap;

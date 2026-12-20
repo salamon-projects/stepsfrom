@@ -1,0 +1,33 @@
+# StepsFrom
+
+> StepsFrom lists holiday hotels and apartments whose distance to the sea is measured, not claimed. Every stay is measured against OpenStreetMap map data: the distance to the shoreline, whether a road or railway runs in between, and whether a mapped beach is at the door. Nothing is listed by hand and booking sites' own "beachfront" labels are never used to list a stay.
+
+Categories, best first:
+
+- Verified beachfront: within <%= @config[:direct_max_m] %> m of the water (<%= @config[:direct_beach_max_m] %> m on a wide beach the property touches), no road or railway in between, and a mapped beach at the door.
+- Right on the water, no beach: as close, but a quay, harbour, pier or rocks in front instead of a beach.
+- Steps from the water: up to <%= @config[:near_max_m] %> m.
+- Short walk to the water: up to <%= @config[:walkable_max_m] %> m.
+
+Prices and booking links come only from official affiliate programmes; commissions do not affect which stays are listed or how they rank. Map data © OpenStreetMap contributors (ODbL).
+
+## Method
+
+- [How we verify](<%= how_we_verify_url %>): the measurement, the thresholds and how stays are ranked
+- [Affiliate disclosure](<%= affiliate_disclosure_url %>)
+
+## Destinations
+<% @destinations.each do |destination| %><% counts = destination.listed_counts; total = counts.values.sum; next if total.zero? %>
+- [<%= destination.name %>, <%= destination.country_name %>](<%= destination_url(destination) %>): <%= total %> stays listed, <%= counts.fetch("direct", 0) %> verified beachfront, <%= counts.fetch("seafront", 0) %> right on the water without a beach<%= (measured = destination.last_measured_at) ? ", measured #{measured.to_date.iso8601}" : "" %><% end %>
+
+## Countries
+<% @countries.each do |country| %>
+- [Beachfront stays in <%= country.name %>](<%= country_url(country) %>)<% end %>
+<% if @guides.any? %>
+## Guides
+<% @guides.each do |guide| %>
+- [<%= guide.heading %>](<%= guide_url(guide) %>): <%= guide.description %><% end %>
+<% end %>
+## Optional
+
+- [Sitemap](<%= sitemap_url %>): every listed stay, best waterfront first

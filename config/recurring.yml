@@ -20,6 +20,10 @@ production:
   purge_expired_price_quotes:
     command: "PriceQuote.where(expires_at: ...Time.current).delete_all"
     schedule: every hour at minute 20
+  # Tells Bing and other IndexNow engines which pages changed (Indexnow).
+  submit_changed_pages:
+    class: IndexnowJob
+    schedule: every day at 6:15am
   # Page views are kept PAGE_VIEW_RETENTION_DAYS days (default 180).
   purge_old_page_views:
     class: PurgePageViewsJob

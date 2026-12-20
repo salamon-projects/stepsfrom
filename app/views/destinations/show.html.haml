@@ -21,6 +21,13 @@
     %h1.masthead__title= @destination.name
     - if @destination.summary.present?
       %p.masthead__lead= @destination.summary
+    - if (facts = destination_facts(@destination))
+      %p.masthead__facts
+        = facts
+        - if (measured = @destination.last_measured_at)
+          Measured against OpenStreetMap data on
+          = succeed "." do
+            %time{ datetime: measured.to_date.iso8601 }= l(measured.to_date, format: "%-d %B %Y")
     .masthead__meta
       %span.chip
         %span.chip__dot

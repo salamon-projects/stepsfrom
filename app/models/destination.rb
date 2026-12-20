@@ -65,6 +65,17 @@ class Destination < ApplicationRecord
     area.blank? || area.exterior_ring.num_points == 5 && area == Geo.bbox_polygon(south:, west:, north:, east:)
   end
 
+  # Listed stays by waterfront category ("direct" => 38, ...), for the
+  # summary on the destination page and llms.txt.
+  def listed_counts
+    @listed_counts ||= properties.published.joins(:waterfront).group("verifications.category").count
+  end
+
+  # When OSM data for it was last imported and measured.
+  def last_measured_at
+    import_runs.where(status: "succeeded").maximum(:finished_at)
+  end
+
   def country_name
     I18n.t("countries.#{country_code}", default: country_code)
   end

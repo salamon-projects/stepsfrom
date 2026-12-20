@@ -429,6 +429,35 @@ in `app/services/prices/providers/` and list it in `PRICE_PROVIDERS`
 uses the `fake` provider, which returns made-up prices and refuses to run in
 production.
 
+## Search engines and AI assistants
+
+AI assistants mostly answer from search indexes (ChatGPT search and Copilot from
+Bing, Gemini from Google), so being indexed and quotable is what makes them find
+and cite the site. Nothing here addresses them in hidden text; the content is
+the same for people and crawlers.
+
+- **IndexNow.** `IndexnowJob` (daily, `config/recurring.yml`) submits the pages
+  whose content changed since its last successful run to
+  [IndexNow](https://www.indexnow.org) (Bing, Yandex, Seznam, Naver…): every
+  sitemap page on the first run, then changed listed stays with their
+  destination, country, guide and home pages (`IndexnowUrls`, the same
+  `updated_at` rule as the sitemap's `lastmod`). The key is derived from
+  `secret_key_base` (`Indexnow.key`) and served at `/indexnow-key.txt`; nothing
+  to configure. Only production submits; `INDEXNOW=0` (add it to
+  `config/deploy.yml`'s `env.clear`) turns it off. The last run's time is kept
+  in Rails.cache: if it is lost, the next run submits everything again.
+- **`/llms.txt`** ([llmstxt.org](https://llmstxt.org)): a plain-text summary of
+  the method and thresholds and a link to every destination with its current
+  figures, guide and country hub (`pages/llms.text.erb`).
+- **Quotable figures.** Each destination's masthead states, in sentences, how
+  many stays are listed, how many are verified beachfront (with the
+  thresholds) and in the other categories, and the date of the last
+  successful OSM import (`DestinationsHelper#destination_facts`,
+  `Destination#last_measured_at`). Guides already carry their figures and
+  an FAQ (with `FAQPage` JSON-LD).
+- AI crawlers are allowed in `robots.txt` like any other; they are only left
+  out of the analytics (`config/analytics.yml`).
+
 ## Analytics
 
 Page views are counted on our own server, without cookies, local storage,
@@ -533,7 +562,7 @@ variable `KAMAL_SERVER` overrides it.
 
 Production uses Solid Queue for imports, classification after edits, price refreshes
 and the recurring tasks (weekly OSM refresh and website check, daily automatic
-listings and page view purge, hourly price quote purge). Run `bin/jobs`, or set `SOLID_QUEUE_IN_PUMA=1` to run it
+listings, IndexNow submission and page view purge, hourly price quote purge). Run `bin/jobs`, or set `SOLID_QUEUE_IN_PUMA=1` to run it
 inside Puma.
 
 ## Configuration

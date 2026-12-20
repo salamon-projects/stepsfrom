@@ -25,6 +25,9 @@ Rails.application.routes.draw do
   get "privacy", to: "pages#privacy", as: :privacy
   get "sitemap.xml", to: "sitemaps#show", as: :sitemap, defaults: { format: :xml }
   get "robots.txt", to: "pages#robots", as: :robots, defaults: { format: :text }
+  get "llms.txt", to: "pages#llms", as: :llms, defaults: { format: :text }
+  # The IndexNow key file (Indexnow.key), for Bing and other IndexNow engines.
+  get "indexnow-key.txt", to: "pages#indexnow_key", as: :indexnow_key, defaults: { format: :text }
 
   namespace :admin do
     root "properties#index"
