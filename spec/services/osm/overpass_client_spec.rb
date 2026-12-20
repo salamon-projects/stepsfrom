@@ -49,10 +49,45 @@ RSpec.describe Osm::OverpassClient do
     expect(waits).to eq([ 10 ])
   end
 
-  it "raises on malformed responses" do
-    stub_request(:post, url).to_return(status: 200, body: "<html>")
+  it "moves on from an instance that answers with an HTML error page" do
+    page = <<~HTML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <html><head><title>OSM3S Response</title></head><body>
+      <p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base Unix_Socket::7 </p>
+      </body></html>
+    HTML
+    stub_request(:post, url).to_return(status: 200, body: page)
+    stub_request(:post, backup).to_return(status: 200, body:)
+
+    expect(client.query("x").size).to eq(1)
+    expect(waits).to eq([ 10 ])
+  end
+
+  it "names the instance's error when every attempt gets a page instead of JSON" do
+    stub_request(:post, url).to_return(status: 200, body: "<p>Error: runtime error: open64 failed</p>")
+    stub_request(:post, backup).to_return(status: 200, body: "")
+
+    expect { client.query("x") }.to raise_error(Osm::OverpassClient::Error,
+                                                /overpass.test did not answer with JSON: Error: runtime error: open64 failed.*gave up after 3 attempts/)
+  end
+
+  it "moves on from an instance whose data is months old" do
+    travel_to Time.utc(2026, 12, 20, 12) do
+      stale = { osm3s: { timestamp_osm_base: "2026-05-31T22:37:44Z" }, elements: [] }.to_json
+      fresh = JSON.parse(body).merge("osm3s" => { "timestamp_osm_base" => "2026-12-20T11:58:00Z" }).to_json
+      stub_request(:post, url).to_return(status: 200, body: stale)
+      stub_request(:post, backup).to_return(status: 200, body: fresh)
+
+      expect(client.query("x").size).to eq(1)
+    end
+    expect(waits).to eq([ 10 ])
+  end
+
+  it "raises on JSON without elements" do
+    stub_request(:post, url).to_return(status: 200, body: { remark: "odd" }.to_json)
 
     expect { client.query("x") }.to raise_error(Osm::OverpassClient::Error, /Unexpected/)
+    expect(waits).to be_empty
   end
 
   it "reads instances from the environment" do
