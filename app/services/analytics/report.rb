@@ -1,12 +1,13 @@
 module Analytics
   # Figures for the admin analytics page (/admin/analytics) over the last 1,
-  # 7 or 30 days: page views (PageView) and click-outs (OutboundClick).
+  # 7, 30 or 90 days: page views (PageView) and click-outs (OutboundClick),
+  # each headline figure compared with the period of the same length before.
   #
   # Visitors are counted by PageView#visitor_hash, which changes every UTC
   # day, so one person visiting on three days counts three times: the figure
   # is "visitors, unique per day", summed over the range.
   class Report
-    RANGES = [ 1, 7, 30 ].freeze
+    RANGES = [ 1, 7, 30, 90 ].freeze
     DEFAULT_DAYS = 7
     TOP = 20
     VIEWS = Arel.sql("COUNT(*)")
@@ -14,6 +15,10 @@ module Analytics
 
     Row = Data.define(:label, :views, :visitors)
     Day = Data.define(:date, :views, :visitors, :clicks)
+    # One column of the timeline chart: an hour (last 24 hours) or a UTC day.
+    Bucket = Data.define(:starts_at, :hourly, :views, :visitors, :clicks)
+    # Visits from other sites grouped by kind (config/analytics.yml).
+    SourceKind = Data.define(:kind, :label, :views, :visitors, :hosts)
     PropertyClicks = Data.define(:property, :provider, :clicks)
     ActivityClicks = Data.define(:provider, :destination, :source_path, :clicks)
     GuideRate = Data.define(:path, :guide, :views, :clicks) do
@@ -28,6 +33,11 @@ module Analytics
       @days = RANGES.include?(days.to_i) ? days.to_i : DEFAULT_DAYS
       @to = now
       @from = now - @days.days
+    end
+
+    # The period of the same length just before this one.
+    def previous
+      @previous ||= self.class.new(days:, now: from)
     end
 
     def page_views
@@ -67,6 +77,11 @@ module Analytics
       end
     end
 
+    # Oldest first: hours for the last 24 hours, else UTC days.
+    def timeline
+      days == 1 ? hourly_timeline : daily.reverse.map { |day| Bucket.new(starts_at: day.date, hourly: false, views: day.views, visitors: day.visitors, clicks: day.clicks) }
+    end
+
     def top_pages
       tally(page_views, :path)
     end
@@ -80,6 +95,40 @@ module Analytics
       scope = page_views.where.not(utm_source: nil).or(page_views.where.not(utm_medium: nil))
                         .or(page_views.where.not(utm_campaign: nil))
       tally(scope, :utm_source, :utm_medium, :utm_campaign)
+    end
+
+    # Visits with a referrer from another site, by kind of site (search
+    # engines, AI assistants, social media, other sites), most visits first.
+    def source_kinds
+      by_host = page_views.where.not(referrer_host: nil).group(:referrer_host).pluck(:referrer_host, VIEWS, VISITORS)
+      by_host.group_by { |host, _, _| self.class.source_kind(host) }.map do |kind, rows|
+        SourceKind.new(kind:, label: SOURCE_KINDS.dig(kind, "label") || "Other sites",
+                       views: rows.sum { |row| row[1] }, visitors: rows.sum { |row| row[2] },
+                       hosts: rows.sort_by { |host, views, _| [ -views, host ] }.map(&:first))
+      end.sort_by { |row| [ -row.views, row.label ] }
+    end
+
+    # Page views that came from another site (those with a referrer host).
+    def referred_views
+      @referred_views ||= page_views.where.not(referrer_host: nil).count
+    end
+
+    SOURCE_KINDS = Rails.application.config_for(:analytics).fetch(:referrer_kinds, {}).deep_stringify_keys.freeze
+
+    # The kind of a referring host: the first kind in config/analytics.yml
+    # with a domain the host is, or is a subdomain of; otherwise "other".
+    def self.source_kind(host)
+      host = host.to_s.downcase
+      SOURCE_KINDS.each do |kind, config|
+        domains = Array(config["domains"])
+        return kind if domains.any? { |domain| host == domain || host.end_with?(".#{domain}") || google_like?(host, domain) }
+      end
+      "other"
+    end
+
+    # "google" in the list matches every Google domain (google.de, google.com.hr).
+    def self.google_like?(host, domain)
+      !domain.include?(".") && host.split(".").include?(domain)
     end
 
     def countries
@@ -137,6 +186,19 @@ module Analytics
     end
 
     private
+
+    def hourly_timeline
+      hour = Arel.sql("DATE_TRUNC('hour', occurred_at)")
+      views = page_views.group(hour).pluck(hour, VIEWS, VISITORS).to_h { |time, count, unique| [ time.to_i, [ count, unique ] ] }
+      click_hour = Arel.sql("DATE_TRUNC('hour', created_at)")
+      clicks_by_hour = clicks.group(click_hour).count.transform_keys(&:to_i)
+      first = from.utc.beginning_of_hour
+      (0..((to.utc.beginning_of_hour - first) / 1.hour).round).map do |offset|
+        starts_at = first + offset.hours
+        count, unique = views.fetch(starts_at.to_i, [ 0, 0 ])
+        Bucket.new(starts_at:, hourly: true, views: count, visitors: unique, clicks: clicks_by_hour.fetch(starts_at.to_i, 0))
+      end
+    end
 
     def tally(scope, *columns)
       scope.group(*columns).order(VIEWS.desc, *columns).limit(TOP).pluck(*columns, VIEWS, VISITORS).map do |*labels, views, visitors|

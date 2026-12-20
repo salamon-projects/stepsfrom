@@ -102,3 +102,59 @@ shared:
     - statuscake
     - site24x7
     - kamal-proxy
+  # How /admin/analytics groups referring sites, in this order: a host matches
+  # a kind when it is one of its domains or a subdomain of one. A name without
+  # a dot (google) matches that name in any position (www.google.de,
+  # google.com.hr). Hosts matching none count as "Other sites".
+  referrer_kinds:
+    ai:
+      label: AI assistants
+      domains:
+        - chatgpt.com
+        - chat.openai.com
+        - perplexity.ai
+        - claude.ai
+        - gemini.google.com
+        - copilot.microsoft.com
+        - you.com
+        - phind.com
+        - deepseek.com
+        - meta.ai
+        - grok.com
+        - mistral.ai
+    search:
+      label: Search engines
+      domains:
+        - google
+        - bing
+        - duckduckgo
+        - yahoo
+        - ecosia
+        - yandex
+        - baidu
+        - qwant
+        - startpage
+        - search.brave.com
+        - seznam.cz
+        - naver.com
+    social:
+      label: Social media
+      domains:
+        - facebook.com
+        - fb.com
+        - instagram.com
+        - t.co
+        - x.com
+        - twitter.com
+        - reddit.com
+        - pinterest.com
+        - linkedin.com
+        - lnkd.in
+        - tiktok.com
+        - youtube.com
+        - threads.net
+        - threads.com
+        - bsky.app
+        - mastodon.social
+        - whatsapp.com
+        - telegram.org

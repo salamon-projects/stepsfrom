@@ -1,0 +1,29 @@
+-# Ranked bars: one row per part, largest first, each with its count, its
+-# share of total and a bar on one shared scale. rows: [label, count, note?].
+%section.admin-card
+  %h2= title
+  - if local_assigns[:hint]
+    %p.admin-hint= hint
+  - if rows.empty?
+    %p.admin-hint= empty
+  - else
+    - max = rows.map(&:second).max
+    .table-wrap
+      %table.admin-table.analytics-table.analytics-ranked
+        %thead
+          %tr
+            %th{ scope: "col" }= heading
+            %th.num{ scope: "col" }= unit
+            %th.num{ scope: "col" } Share
+            %th{ scope: "col" }
+              %span.visually-hidden Bar
+        %tbody
+          - rows.each do |label, count, note|
+            %tr
+              %td
+                = label
+                - if note.present?
+                  %small.analytics-table__path= note
+              %td.num= number_with_delimiter(count)
+              %td.num= analytics_share(count, total)
+              %td.analytics-table__bar= analytics_bar(count, max)

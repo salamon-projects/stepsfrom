@@ -462,18 +462,29 @@ or `retention_days` in `config/analytics.yml` changes the period; the privacy
 page states it.
 
 **Reading the dashboard** (admin → Analytics, `/admin/analytics`): pick the last
-24 hours, 7 or 30 days (days are UTC).
+24 hours, 7, 30 or 90 days (days and hours are UTC). The four headline figures
+are compared with the period of the same length just before (a percentage, or
+percentage points for the rate; "No data" when that period has none, e.g.
+beyond the retention period). "At a glance" names the busiest day (hour),
+the most viewed page, the main kind of referring site and the site most
+click-outs went to. The charts (`AnalyticsHelper`, inline SVG; tooltips from
+`analytics_charts.js`, the browser's own without JavaScript) show page views
+and click-outs per day, or per hour for the last 24 hours, with the figures
+also in a table under the page view chart.
 
-- *Visitors (unique per day)* counts distinct visitor hashes. Because the hash
+- *Visitors* counts distinct visitor hashes. Because the hash
   changes daily, someone who comes back on three days counts three times, and
   two people sharing an IP address and browser on the same day count once.
-- *Click-outs per page view* divides all logged click-outs (booking and activity
+- *Click-out rate* divides all logged click-outs (booking and activity
   sites) by page views. A click-out is logged only when it was made on one of
   our pages (the browser sends it as the referrer) and passes the same bot
   check as page views; crawlers and link checkers opening `/go` links directly
   are redirected but not counted.
 - *Top referrers* shows only hosts; many apps and private browsing send none,
-  so direct visits are undercounted there.
+  so direct visits are undercounted there. *Where visits from other sites come
+  from* groups the same hosts into search engines, AI assistants, social media
+  and other sites by the `referrer_kinds` lists in `config/analytics.yml` (add
+  a domain there to classify another site).
 - *Things to do* lists clicks on the activity sites (`/go/activities/...`),
   which record no listing, by site and by the page clicked on, with that page's
   destination.

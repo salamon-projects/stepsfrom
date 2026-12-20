@@ -282,31 +282,223 @@
 
 // --- Analytics (/admin/analytics) -------------------------------------------
 
-.analytics-summary {
+// Headline figures: label, value, change against the previous period, and
+// one sentence saying what the figure means.
+.analytics-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: 0.75rem;
   margin: 0 0 1.25rem;
+}
 
-  div {
-    padding: 0.9rem 1rem;
-    border: 1px solid $border;
-    border-radius: $radius;
-    background: $white;
-  }
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid $border;
+  border-radius: $radius;
+  background: $white;
 
-  dt {
+  &__label {
+    margin: 0;
     color: $muted;
+    font-family: $font;
     font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
 
-  dd {
-    margin: 0.2rem 0 0;
+  &__value {
+    margin: 0;
     color: $ink;
-    font-size: 1.6rem;
-    font-weight: 700;
+    font-size: 2rem;
+    font-weight: 650;
+    line-height: 1.1;
+  }
+
+  &__change {
+    margin: 0;
+    color: $muted;
+    font-size: 0.85rem;
+    font-weight: 600;
+
+    &--up { color: $teal; }
+    &--down { color: $warn; }
+  }
+
+  &__arrow {
+    font-size: 0.75em;
+  }
+
+  &__hint {
+    margin: 0.2rem 0 0;
+    color: $faint;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+}
+
+.analytics-glance ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: $body;
+
+  strong {
+    color: $ink;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Two cards side by side on wide screens.
+.analytics-grid {
+  display: grid;
+  gap: 0 1.25rem;
+  align-items: start;
+
+  @media (min-width: $bp-lg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.analytics-stack {
+  min-width: 0;
+}
+
+.analytics-method summary {
+  color: $muted;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+// Column charts (AnalyticsHelper#analytics_column_chart): one series in sea
+// blue on white, hairline grid, text in text colours.
+.chart {
+  &__caption {
+    margin: -0.4rem 0 0.75rem;
+    color: $muted;
+    font-size: 0.85rem;
+  }
+
+  &__plot {
+    position: relative;
+  }
+
+  &__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: $font;
+  }
+
+  &__grid {
+    stroke: $track;
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  &__axis {
+    stroke: $border-strong;
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  &__tick,
+  &__label {
+    fill: $muted;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
+  }
+
+  &__peak {
+    fill: $ink;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &__hit {
+    fill: transparent;
+  }
+
+  &__bar {
+    fill: $sea;
+  }
+
+  &__col {
+    outline: none;
+    cursor: default;
+
+    &:hover .chart__hit,
+    &:focus .chart__hit,
+    &.is-active .chart__hit {
+      fill: rgba($sea, 0.06);
+    }
+
+    &:hover .chart__bar,
+    &:focus .chart__bar,
+    &.is-active .chart__bar {
+      fill: $sea-hover;
+    }
+
+    &:focus-visible .chart__hit {
+      stroke: $accent;
+      stroke-width: 2;
+    }
+  }
+
+  &__table {
+    margin-top: 0.75rem;
+
+    summary {
+      color: $sea;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      margin-top: 0.5rem;
+    }
+  }
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 9rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid $border;
+  border-radius: $radius-sm;
+  background: $white;
+  box-shadow: $shadow-sm;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &__value {
+    color: $ink;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  &__line {
+    color: $body;
+    font-size: 0.8rem;
+  }
+
+  &__heading {
+    margin-top: 0.15rem;
+    color: $muted;
+    font-size: 0.75rem;
   }
 }
 

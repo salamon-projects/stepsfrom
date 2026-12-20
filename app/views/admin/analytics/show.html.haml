@@ -1,5 +1,12 @@
 - content_for :title, "Analytics"
+- content_for :scripts, javascript_include_tag("analytics_charts", defer: true)
 - report = @report
+- previous = report.previous
+- period = analytics_previous_label(report)
+- timeline = report.timeline
+- by_provider = report.clicks_by_provider
+- top_pages = report.top_pages
+- source_kinds = report.source_kinds
 
 .admin-page__header
   %h1 Analytics
@@ -9,74 +16,106 @@
                 class: ("is-active" if days == report.days), "aria-current": ("page" if days == report.days)
 
 %p.admin-hint
-  Counted on the server without cookies: public HTML pages only, not bots, admin pages or visitors who send
-  Do Not Track / Global Privacy Control. A visitor is an anonymous hash that changes every UTC day, so the same
-  person on two days counts twice. Page views are kept #{pluralize(PageView.retention_days, "day")}.
-  Days are UTC; the period runs from #{report.from.utc.strftime("%-d %b %H:%M")} to #{report.to.utc.strftime("%-d %b %H:%M")} UTC.
+  #{report.from.utc.strftime("%-d %b %H:%M")} – #{report.to.utc.strftime("%-d %b %H:%M")} UTC, compared with the #{period}.
 
-%dl.analytics-summary
-  %div
-    %dt Page views
-    %dd= number_with_delimiter(report.total_views)
-  %div
-    %dt Visitors (unique per day)
-    %dd= number_with_delimiter(report.visitors)
-  %div
-    %dt Click-outs
-    %dd= number_with_delimiter(report.total_clicks)
-  %div
-    %dt Click-outs per page view
-    %dd= analytics_rate(report.click_rate)
+%section.analytics-kpis{ "aria-label": "Headline figures" }
+  .stat
+    %h2.stat__label Page views
+    %p.stat__value= number_with_delimiter(report.total_views)
+    = analytics_change(report.total_views, previous.total_views, period:)
+    %p.stat__hint Public pages opened by people (bots and admin pages are not counted).
+  .stat
+    %h2.stat__label Visitors
+    %p.stat__value= number_with_delimiter(report.visitors)
+    = analytics_change(report.visitors, previous.visitors, period:)
+    %p.stat__hint Different visitors each day, added up: someone back on three days counts three times.
+  .stat
+    %h2.stat__label Click-outs
+    %p.stat__value= number_with_delimiter(report.total_clicks)
+    = analytics_change(report.total_clicks, previous.total_clicks, period:)
+    %p.stat__hint Clicks from our pages to booking and activity sites: the visits that can earn commission.
+  .stat
+    %h2.stat__label Click-out rate
+    %p.stat__value= analytics_rate(report.click_rate)
+    = analytics_change(report.click_rate, previous.click_rate, period:, rate: true)
+    %p.stat__hint Click-outs per 100 page views. Higher means pages lead to bookings more often.
 
-%section.admin-card
-  %h2 By day
-  .table-wrap
-    %table.admin-table.analytics-table
-      %thead
-        %tr
-          %th{ scope: "col" } Day (UTC)
-          %th.num{ scope: "col" } Page views
-          %th.num{ scope: "col" } Visitors
-          %th.num{ scope: "col" } Click-outs
-          %th{ scope: "col" }
-            %span.visually-hidden Page views bar
-      %tbody
-        - days = report.daily
-        - max = days.map(&:views).max
-        - days.each do |day|
-          %tr
-            %td= l(day.date, format: "%a %-d %b")
-            %td.num= number_with_delimiter(day.views)
-            %td.num= number_with_delimiter(day.visitors)
-            %td.num= number_with_delimiter(day.clicks)
-            %td.analytics-table__bar= analytics_bar(day.views, max)
-
-= render "tally", title: "Top pages", rows: report.top_pages, columns: [ "Page" ], empty: "No page views in this period."
-= render "tally", title: "Top referrers", rows: report.top_referrers, columns: [ "Site" ],
-                  empty: "No visits from other sites in this period (direct visits and many apps send no referrer)."
-= render "tally", title: "Campaigns (UTM)", rows: report.utm_campaigns, columns: %w[Source Medium Campaign],
-                  empty: "No visits with utm_source, utm_medium or utm_campaign in this period."
-= render "tally", title: "Countries", rows: report.countries, columns: [ "Country" ],
-                  empty: "No country known: it is only recorded when a CDN sends a CF-IPCountry header."
-= render "tally", title: "Devices", rows: report.devices, columns: [ "Device" ], empty: "No page views in this period."
-
-%section.admin-card
-  %h2 Click-outs by site
-  - by_provider = report.clicks_by_provider
-  - if by_provider.empty?
-    %p.admin-hint No click-outs in this period.
+%section.admin-card.analytics-glance
+  %h2 At a glance
+  - if report.total_views.zero? && report.total_clicks.zero?
+    %p.admin-hint No page views in this period.
   - else
+    %ul
+      - if (busiest = timeline.max_by(&:views)) && busiest.views.positive?
+        %li Busiest #{busiest.hourly ? "hour" : "day"}: #{tag.strong(analytics_bucket_label(busiest, long: true))}, with #{pluralize(number_with_delimiter(busiest.views), "page view")}.
+      - if (page = top_pages.first)
+        %li Most viewed page: #{tag.strong(page.label)} (#{analytics_share(page.views, report.total_views)} of page views).
+      - if (source = source_kinds.first)
+        %li Of the #{pluralize(number_with_delimiter(report.referred_views), "page view")} that came from another site, #{analytics_share(source.views, report.referred_views)} came from #{tag.strong(source.label)}.
+      - else
+        %li No visits from other sites recorded (direct visits and many apps send no referrer).
+      - if (site = by_provider.first)
+        %li Most click-outs went to #{tag.strong(report.provider_name(site.first))} (#{analytics_share(site.last, report.total_clicks)} of #{pluralize(number_with_delimiter(report.total_clicks), "click-out")}).
+      - else
+        %li No click-outs in this period.
+
+%section.admin-card.chart#traffic-chart
+  %h2 Page views #{report.days == 1 ? "by hour" : "by day"}
+  %p.chart__caption
+    Each column is #{report.days == 1 ? "an hour" : "a day"} (UTC); the last one is still running. Point at a column for its figures.
+  - if report.total_views.zero?
+    %p.admin-hint No page views in this period.
+  - else
+    .chart__plot= analytics_column_chart(timeline, metric: :views, title: "Page views #{report.days == 1 ? 'by hour' : 'by day'}")
+  %details.chart__table
+    %summary Show as a table
     .table-wrap
       %table.admin-table.analytics-table
         %thead
           %tr
-            %th{ scope: "col" } Site
+            %th{ scope: "col" }= report.days == 1 ? "Hour (UTC)" : "Day (UTC)"
+            %th.num{ scope: "col" } Page views
+            %th.num{ scope: "col" } Visitors
             %th.num{ scope: "col" } Click-outs
         %tbody
-          - by_provider.each do |provider, count|
+          - timeline.reverse_each do |bucket|
             %tr
-              %td= report.provider_name(provider)
-              %td.num= number_with_delimiter(count)
+              %td= analytics_bucket_label(bucket, long: true)
+              %td.num= number_with_delimiter(bucket.views)
+              %td.num= number_with_delimiter(bucket.visitors)
+              %td.num= number_with_delimiter(bucket.clicks)
+
+.analytics-grid
+  %section.admin-card.chart
+    %h2 Click-outs #{report.days == 1 ? "by hour" : "by day"}
+    %p.chart__caption Clicks to booking and activity sites. The table under page views has the figures.
+    - if report.total_clicks.zero?
+      %p.admin-hint No click-outs in this period.
+    - else
+      .chart__plot= analytics_column_chart(timeline, metric: :clicks, title: "Click-outs #{report.days == 1 ? 'by hour' : 'by day'}", size: :half)
+
+  = render "ranked", title: "Click-outs by site", heading: "Site", unit: "Click-outs",
+                     rows: by_provider.map { |provider, count| [ report.provider_name(provider), count ] },
+                     total: report.total_clicks, empty: "No click-outs in this period."
+
+.analytics-grid
+  = render "ranked", title: "Where visits from other sites come from", heading: "Kind of site", unit: "Page views",
+                     rows: source_kinds.map { |row| [ row.label, row.views, row.hosts.first(3).join(", ") ] },
+                     total: report.referred_views,
+                     hint: "Only visits that arrived with a referrer; direct visits, many apps and private browsing send none.",
+                     empty: "No visits from other sites in this period."
+  = render "tally", title: "Top referrers", rows: report.top_referrers, columns: [ "Site" ],
+                    empty: "No visits from other sites in this period (direct visits and many apps send no referrer)."
+
+.analytics-grid
+  = render "tally", title: "Top pages", rows: top_pages, columns: [ "Page" ], empty: "No page views in this period."
+  .analytics-stack
+    = render "tally", title: "Devices", rows: report.devices, columns: [ "Device" ], empty: "No page views in this period."
+    = render "tally", title: "Countries", rows: report.countries, columns: [ "Country" ],
+                      empty: "No country known: it is only recorded when a CDN sends a CF-IPCountry header."
+
+= render "tally", title: "Campaigns (UTM)", rows: report.utm_campaigns, columns: %w[Source Medium Campaign],
+                  empty: "No visits with utm_source, utm_medium or utm_campaign in this period."
 
 %section.admin-card
   %h2 Most clicked properties
@@ -149,3 +188,11 @@
               %td.num= number_with_delimiter(row.views)
               %td.num= number_with_delimiter(row.clicks)
               %td.num= analytics_rate(row.rate)
+
+%details.admin-card.analytics-method
+  %summary How these figures are counted
+  %p.admin-hint
+    Counted on the server without cookies: public HTML pages only, not bots, admin pages or visitors who send
+    Do Not Track / Global Privacy Control. A visitor is an anonymous hash that changes every UTC day, so the same
+    person on two days counts twice. Page views are kept #{pluralize(PageView.retention_days, "day")}, so a
+    comparison reaching further back than that has nothing to compare with. Days and hours are UTC.
