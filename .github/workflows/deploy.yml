@@ -106,7 +106,19 @@ jobs:
           DESTINATION: ${{ inputs.destination }}
         run: |
           case "$COMMAND" in
-            deploy) bin/kamal deploy ;;
+            deploy)
+              # Kamal refuses to deploy behind a kamal-proxy older than it
+              # supports, which happens after some Kamal updates. Replace the
+              # proxy first then (the site is down for a few seconds; its
+              # certificates are on a volume and are kept).
+              required=$(bundle exec ruby -e 'require "kamal"; puts Kamal::Configuration::Proxy::Run::MINIMUM_VERSION')
+              running=$(ssh "deploy@$KAMAL_SERVER" "docker inspect kamal-proxy --format '{{.Config.Image}}'" | sed 's/.*://')
+              echo "kamal-proxy: running $running, required $required"
+              if [ "$(printf '%s\n' "$required" "$running" | sort -V | head -n1)" != "$required" ]; then
+                ssh "deploy@$KAMAL_SERVER" "docker pull --quiet basecamp/kamal-proxy:$required"
+                bin/kamal proxy reboot --confirmed
+              fi
+              bin/kamal deploy ;;
             setup) bin/kamal setup ;;
             seed) bin/kamal app exec "bin/rails db:seed" ;;
             # Creates automatic booking-site listings now instead of at 4:30.

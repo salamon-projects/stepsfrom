@@ -531,6 +531,8 @@ Deploys run from GitHub Actions (`.github/workflows/deploy.yml`): every push to
 `main` deploys automatically once CI passes on it. A red CI never deploys, and
 pull requests only run CI. The image is built on the runner and pushed to
 `ghcr.io/salamon-projects/stepsfrom` with the workflow's own `GITHUB_TOKEN`.
+When a Kamal update needs a newer kamal-proxy than the server runs, the deploy
+replaces the proxy first (a few seconds of downtime).
 
 One-time server preparation (Ubuntu 24.04, as the `deploy` user):
 
