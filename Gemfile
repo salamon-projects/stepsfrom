@@ -51,7 +51,7 @@ group :development, :test do
   gem "factory_bot_rails"
 
   # Deploy with Docker [https://kamal-deploy.org]
-  gem "kamal", "~> 2.12", require: false
+  gem "kamal", "~> 2.13", require: false
 end
 
 group :development do
