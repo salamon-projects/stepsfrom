@@ -28,12 +28,12 @@ module Osm
       coords.size >= 4 && coords.first == coords.last
     end
 
-    # Ring for area features: a closed way, or the first closed outer member
-    # of a multipolygon relation.
+    # Ring for area features: a closed way, or the largest outer ring of a
+    # multipolygon relation (we store one polygon per element).
     def area_coords
       return coords if way? && closed?
 
-      members.find { |m| m[:role] == "outer" && m[:coords].size >= 4 && m[:coords].first == m[:coords].last }&.dig(:coords)
+      outer_rings.max_by { |ring| ring_area(ring) }
     end
 
     def line
@@ -55,6 +55,33 @@ module Osm
       return if vertices.empty?
 
       Geo.point(lon: vertices.sum(&:first) / vertices.size, lat: vertices.sum(&:last) / vertices.size)
+    end
+
+    private
+
+    # The closed rings the outer members form. A ring is often split over
+    # several ways (a beach shares one side with the coastline), listed in any
+    # order and direction: join them end to end. Pieces that never close are
+    # left out.
+    def outer_rings
+      pieces = members.filter_map { |m| m[:coords] if m[:role] == "outer" && m[:coords].size >= 2 }
+      rings = []
+      while (ring = pieces.shift)
+        until ring.first == ring.last
+          index = pieces.index { |piece| [ piece.first, piece.last ].include?(ring.last) } or break
+          piece = pieces.delete_at(index)
+          piece = piece.reverse unless piece.first == ring.last
+          ring += piece.drop(1)
+        end
+        rings << ring if ring.size >= 4 && ring.first == ring.last
+      end
+      rings
+    end
+
+    # Shoelace area in square degrees; only used to compare rings of one element.
+    def ring_area(ring)
+      lon0, lat0 = ring.first
+      ring.each_cons(2).sum { |(x1, y1), (x2, y2)| (x1 - lon0) * (y2 - lat0) - (x2 - lon0) * (y1 - lat0) }.abs / 2
     end
   end
 end

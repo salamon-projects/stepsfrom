@@ -2,7 +2,7 @@ module Osm
   module Importers
     # Lakes, reservoirs and lagoons mapped as natural=water polygons. Rivers
     # are left out: a riverbank is not a beach. Multipolygon relations are
-    # limited to their first closed outer ring.
+    # limited to their largest outer ring.
     class InlandWater < Base
       KINDS = { "lake" => "lake", "reservoir" => "lake", "lagoon" => "lake" }.freeze
 
