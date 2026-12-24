@@ -116,7 +116,8 @@ bin/rails waterfront:classify[makarska-riviera]
 ## How properties are classified
 
 `Waterfront::Measurer` (`app/services/waterfront/measurer.rb`) measures in PostGIS,
-from the building outline when OSM has one, otherwise from the point:
+from the building outline when OSM has one (the closest building when a stay is
+drawn as several), otherwise from the point:
 
 - the geodesic distance to the nearest sea coastline or lake (rivers are left out: a riverbank is not a beach);
 - whether the straight line to the water crosses a road or railway (tunnels excluded)

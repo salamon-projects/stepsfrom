@@ -130,7 +130,7 @@ module Osm
         details = details(element.tags)
         details = details.select { |attribute, _| property.public_send(attribute).blank? } unless unreviewed
         property.assign_attributes(details)
-        property.assign_attributes(name:, local_name:, lonlat: point, footprint: element.polygon) if unreviewed
+        property.assign_attributes(name:, local_name:, lonlat: point, footprint: element.footprint) if unreviewed
         property.save!
         record_osm_details(property, element)
         @seen_ids << property.id

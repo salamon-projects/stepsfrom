@@ -29,7 +29,7 @@ module Osm
     end
 
     # Ring for area features: a closed way, or the largest outer ring of a
-    # multipolygon relation (we store one polygon per element).
+    # multipolygon relation.
     def area_coords
       return coords if way? && closed?
 
@@ -43,6 +43,13 @@ module Osm
     def polygon
       ring = area_coords
       Geo.polygon(ring) if ring
+    end
+
+    # Every building of the element: a Polygon, or a MultiPolygon when a
+    # relation has several outer rings (a hotel spread over a few buildings).
+    def footprint
+      rings = relation? ? outer_rings : []
+      rings.size > 1 ? Geo.multi_polygon(rings) : polygon
     end
 
     # Representative point: the node itself, or the mean of the ring's

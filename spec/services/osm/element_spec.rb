@@ -31,6 +31,17 @@ RSpec.describe Osm::Element do
     expect(ring_points(element)).to eq([ a, b, c, d, a ])
   end
 
+  it "keeps every building of a relation in its footprint, and a single one as a polygon" do
+    a, b, c, d = corners
+    other = [ [ 3.0, 41.0 ], [ 3.01, 41.0 ], [ 3.01, 41.01 ], [ 3.0, 41.0 ] ]
+    single = relation([ "outer", [ a, b, c ] ], [ "outer", [ c, d, a ] ])
+    several = relation([ "outer", other ], [ "outer", [ a, b, c ] ], [ "outer", [ c, d, a ] ])
+
+    expect(single.footprint).to eq(single.polygon)
+    expect(several.footprint.geometry_type).to eq(RGeo::Feature::MultiPolygon)
+    expect(several.footprint.num_geometries).to eq(2)
+  end
+
   it "has no polygon when the outer ways do not close" do
     a, b, c, d = corners
 

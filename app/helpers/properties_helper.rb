@@ -107,7 +107,7 @@ module PropertiesHelper
 
   def property_map_data(property)
     data = { properties: [ map_point(property) ], maxZoom: 18 }
-    data[:footprint] = property.footprint.exterior_ring.points.map { |p| [ p.y, p.x ] } if property.footprint
+    data[:footprint] = footprint_rings(property).map { |ring| [ ring.map { |p| [ p.y, p.x ] } ] } if property.footprint
     water_lon, water_lat = property.waterfront&.water_point
     if water_lon && water_lat
       from_lon, from_lat = property.footprint ? closest_footprint_vertex(property, water_lon, water_lat) : [ property.lonlat.x, property.lonlat.y ]
@@ -152,10 +152,17 @@ module PropertiesHelper
 
   private
 
+  # The outline of each of the property's buildings, as points.
+  def footprint_rings(property)
+    footprint = property.footprint
+    polygons = footprint.respond_to?(:exterior_ring) ? [ footprint ] : footprint.to_a
+    polygons.map { |polygon| polygon.exterior_ring.points }
+  end
+
   # The footprint vertex nearest the water point as [lon, lat]; close enough
   # to draw the measurement line from the building edge.
   def closest_footprint_vertex(property, water_lon, water_lat)
-    vertex = property.footprint.exterior_ring.points.min_by { |p| (p.x - water_lon)**2 + (p.y - water_lat)**2 }
+    vertex = footprint_rings(property).flatten.min_by { |p| (p.x - water_lon)**2 + (p.y - water_lat)**2 }
     [ vertex.x, vertex.y ]
   end
 end

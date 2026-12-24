@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "postgis"
@@ -155,7 +155,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.string "osm_type"
     t.bigint "osm_id"
     t.geography "lonlat", limit: {srid: 4326, type: "st_point", geographic: true}, null: false
-    t.geography "footprint", limit: {srid: 4326, type: "st_polygon", geographic: true}
+    t.geography "footprint", limit: {srid: 4326, type: "geometry", geographic: true}
     t.integer "coord_mismatch_m"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

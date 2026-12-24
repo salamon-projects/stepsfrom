@@ -22,6 +22,10 @@ module Geo
     factory.polygon(factory.linear_ring(ring))
   end
 
+  def multi_polygon(rings)
+    factory.multi_polygon(rings.map { |ring| polygon(ring) })
+  end
+
   # Rectangle from a south/west/north/east bounding box.
   def bbox_polygon(south:, west:, north:, east:)
     polygon([ [ west, south ], [ east, south ], [ east, north ], [ west, north ] ])

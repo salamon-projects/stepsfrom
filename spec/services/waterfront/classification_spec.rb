@@ -114,6 +114,17 @@ RSpec.describe Waterfront::Classification do
     expect(classify).to have_attributes(category: "near", updated_at: be_within(1.second).of(Time.current))
   end
 
+  it "measures from the building closest to the water when there are several" do
+    create(:water_feature, geom: east_west_line(north_m: 60))
+    near = box(south_m: -30, north_m: 30, west_m: -20, east_m: 20)
+    far = box(south_m: -300, north_m: -200, west_m: -50, east_m: 50)
+    rings = [ far, near ].map { |polygon| polygon.exterior_ring.points.map { |p| [ p.x, p.y ] } }
+    one = create(:property, destination:, footprint: near)
+    several = create(:property, destination:, footprint: Geo.multi_polygon(rings))
+
+    expect(classify(several).distance_m).to eq(classify(one).distance_m).and be_within(1).of(30)
+  end
+
   it "measures from the footprint edge rather than the centre" do
     create(:water_feature, geom: east_west_line(north_m: 60))
     create(:beach, geom: box(south_m: 35, north_m: 60))

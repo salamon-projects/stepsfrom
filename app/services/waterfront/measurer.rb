@@ -1,7 +1,8 @@
 module Waterfront
   # Measures a property against the imported OSM layers in PostGIS. Distances
   # are geodesic metres; the property is measured from its footprint when it
-  # has one, so a large building is not penalised for its centroid.
+  # has one, so a large building is not penalised for its centroid. With
+  # several buildings, the one closest to the water (or beach) counts.
   class Measurer
     # Ignore this much at each end of the line to the water, so a road that
     # merely touches the building or the shoreline does not count as crossed.
