@@ -36,6 +36,21 @@ RSpec.describe "Pages for search engines and AI assistants" do
     expect(response.body).not_to include("&amp;")
   end
 
+  it "puts every llms.txt list item on its own line, with blank lines around headings" do
+    create(:property, :direct, destination: create(:destination, name: "Hvar", slug: "hvar", country_code: "HR"))
+    create(:property, :direct, destination: create(:destination, name: "Chania Coast", slug: "chania-coast", country_code: "GR"))
+
+    get "/llms.txt"
+
+    lines = response.body.lines(chomp: true)
+    expect(lines.grep(%r{\A- \[[^\]]+\]\(http://www\.example\.com/beachfront/[a-z]+\)\z}).size).to eq(3)
+    expect(lines.grep(%r{\A- \[[^\]]+\]\(http://www\.example\.com/guides/}).size).to eq(2)
+    expect(response.body.scan("](").size).to eq(lines.count { |line| line.start_with?("- [") })
+    lines.each_index.select { |index| lines[index].start_with?("## ") }.each do |index|
+      expect([ lines[index - 1], lines[index + 1] ]).to eq([ "", "" ])
+    end
+  end
+
   it "serves the IndexNow key" do
     get "/indexnow-key.txt"
 
