@@ -44,4 +44,5 @@
           .container= message
       %main#main{ tabindex: "-1" }= yield
     = render "layouts/footer"
+    = javascript_include_tag "outbound_links", defer: true
     = yield :scripts

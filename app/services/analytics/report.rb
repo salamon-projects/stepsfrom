@@ -20,6 +20,8 @@ module Analytics
     # Visits from other sites grouped by kind (config/analytics.yml).
     SourceKind = Data.define(:kind, :label, :views, :visitors, :hosts)
     PropertyClicks = Data.define(:property, :provider, :clicks)
+    # Click-outs of a UTC day with and without the mark of outbound_links.js.
+    MarkedClicks = Data.define(:date, :marked, :unmarked)
     ActivityClicks = Data.define(:provider, :destination, :source_path, :clicks)
     GuideRate = Data.define(:path, :guide, :views, :clicks) do
       def rate
@@ -142,6 +144,16 @@ module Analytics
     # Click-outs by site, booking and activity sites together: [key, count].
     def clicks_by_provider
       clicks.group(:provider).order(VIEWS.desc, :provider).count.to_a
+    end
+
+    # Marked and unmarked click-outs per UTC day, newest first; only days with
+    # clicks, and not those from before the mark was recorded.
+    def marked_clicks
+      date = Arel.sql("DATE(created_at)")
+      counts = clicks.where.not(marked: nil).group(date, :marked).count
+      counts.keys.map(&:first).uniq.sort.reverse.map do |day|
+        MarkedClicks.new(date: day, marked: counts.fetch([ day, true ], 0), unmarked: counts.fetch([ day, false ], 0))
+      end
     end
 
     # The properties (and booking sites) clicked out to most.

@@ -52,6 +52,23 @@ RSpec.describe "Outbound clicks" do
     end
   end
 
+  it "records whether the link was marked by the page's script, and redirects both the same way" do
+    get outbound_path(listing, marked: 1), headers: browser_headers
+    expect(OutboundClick.last.marked).to be(true)
+    marked_location = response.location
+
+    get outbound_path(listing), headers: browser_headers
+    expect(OutboundClick.last.marked).to be(false)
+    expect(response.location).to eq(marked_location)
+    expect(marked_location).not_to include("marked")
+  end
+
+  it "loads the script that marks the links on public pages" do
+    get root_path
+
+    expect(response.body).to match(%r{<script src="/assets/outbound_links[^"]*\.js"})
+  end
+
   it "returns 404 for inactive listings" do
     listing.update!(active: false)
 

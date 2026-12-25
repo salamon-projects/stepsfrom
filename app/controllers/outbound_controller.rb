@@ -34,7 +34,7 @@ class OutboundController < ApplicationController
     destination = Destination.published.find_by!(slug: params[:destination_id])
 
     path = source_path
-    OutboundClick.create!(provider: provider.key, source_path: path) if count_click?(path)
+    OutboundClick.create!(provider: provider.key, source_path: path, marked: marked?) if count_click?(path)
 
     response.set_header("X-Robots-Tag", "noindex, nofollow")
     redirect_to provider.url(destination), allow_other_host: true
@@ -50,7 +50,7 @@ class OutboundController < ApplicationController
     OutboundClick.create!(
       listing:, property: listing.property, provider: listing.provider,
       check_in: stay&.check_in, check_out: stay&.check_out, adults: stay&.adults, children: stay&.children,
-      source_path: path
+      source_path: path, marked: marked?
     )
   end
 
@@ -59,6 +59,13 @@ class OutboundController < ApplicationController
   # checker opening /go links directly still gets redirected, uncounted.
   def count_click?(path)
     path.present? && !PageView.automated?(request)
+  end
+
+  # The link was marked by outbound_links.js, so the page's scripts ran. Only
+  # recorded, to see how well it tells people from programs; every click is
+  # redirected the same way.
+  def marked?
+    params[:marked] == "1"
   end
 
   # Path of the page the visitor clicked on, without host or query string.

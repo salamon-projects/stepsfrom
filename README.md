@@ -510,6 +510,11 @@ also in a table under the page view chart.
   our pages (the browser sends it as the referrer) and passes the same bot
   check as page views; crawlers and link checkers opening `/go` links directly
   are redirected but not counted.
+- *People or bots?* splits click-outs by `outbound_clicks.marked`:
+  `outbound_links.js` adds `marked=1` to the `/go` links once a page's scripts
+  run, which programs that only read the HTML never do. It is measured only:
+  marked and unmarked clicks are redirected and counted the same way (null =
+  clicks from before 25 December 2026).
 - *Top referrers* shows only hosts; many apps and private browsing send none,
   so direct visits are undercounted there. *Where visits from other sites come
   from* groups the same hosts into search engines, AI assistants, social media

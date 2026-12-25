@@ -35,6 +35,19 @@ RSpec.describe Analytics::Report do
     end
   end
 
+  it "counts marked and unmarked click-outs per day, leaving out those from before the mark" do
+    { true => 1, false => 2, nil => 3 }.each do |marked, count|
+      count.times { OutboundClick.create!(provider: "booking", source_path: "/", marked:, created_at: Time.utc(2026, 12, 20, 9)) }
+    end
+    OutboundClick.create!(provider: "booking", source_path: "/", marked: true, created_at: Time.utc(2026, 12, 19, 9))
+    OutboundClick.create!(provider: "booking", source_path: "/", created_at: Time.utc(2026, 12, 18, 9))
+
+    rows = described_class.new(days: 7, now: Time.utc(2026, 12, 20, 18)).marked_clicks
+
+    expect(rows.map(&:to_h)).to eq([ { date: Date.new(2026, 12, 20), marked: 1, unmarked: 2 },
+                                     { date: Date.new(2026, 12, 19), marked: 1, unmarked: 0 } ])
+  end
+
   it "compares with the period of the same length before" do
     previous = described_class.new(days: 30, now: Time.utc(2026, 12, 20)).previous
 
