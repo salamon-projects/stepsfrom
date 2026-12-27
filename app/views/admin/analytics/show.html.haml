@@ -121,8 +121,8 @@
   %h2 People or bots?
   %p.admin-hint
     A small script marks the booking links on our pages. A marked click came from a browser that ran it, so most likely
-    from a person; an unmarked one is most likely a bot. This is only measured: every click is still redirected and
-    counted the same way.
+    from a person; an unmarked one is most likely a bot. Both are counted in the figures above. Links without
+    dates lead back to the stay's page and are not counted at all.
   - marked_clicks = report.marked_clicks
   - if marked_clicks.empty?
     %p.admin-hint No click-outs measured this way in this period.

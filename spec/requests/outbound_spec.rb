@@ -3,6 +3,7 @@ require "rails_helper"
 RSpec.describe "Outbound clicks" do
   let(:listing) { create(:listing, url: "https://www.booking.com/hotel/hr/sample.html") }
   let(:check_in) { Date.current + 30 }
+  let(:dates) { { check_in: check_in.iso8601, check_out: (check_in + 3).iso8601, adults: 2 } }
 
   it "logs the click and redirects with the stay filled in" do
     expect {
@@ -28,36 +29,37 @@ RSpec.describe "Outbound clicks" do
     expect(OutboundClick.last.children).to eq(1)
   end
 
-  it "redirects without dates when none are given" do
-    get outbound_path(listing), headers: browser_headers
-
-    expect(response.location).to eq("https://www.booking.com/hotel/hr/sample.html")
-    expect(OutboundClick.last.check_in).to be_nil
+  it "sends a link without valid dates back to the property page, uncounted" do
+    [ {}, { check_in: "", check_out: "" }, { check_in: check_in.iso8601, check_out: (check_in - 1).iso8601, adults: 2 } ].each do |params|
+      expect { get outbound_path(listing, params), headers: browser_headers }.not_to change(OutboundClick, :count)
+      expect(response).to redirect_to(property_path(listing.property))
+      expect(response.headers["X-Robots-Tag"]).to include("noindex")
+    end
   end
 
   it "redirects but does not count a click that did not come from one of our pages" do
-    expect { get outbound_path(listing), headers: browser_headers("https://elsewhere.example/page") }
+    expect { get outbound_path(listing, dates), headers: browser_headers("https://elsewhere.example/page") }
       .not_to change(OutboundClick, :count)
-    expect { get outbound_path(listing), headers: browser_headers.except("Referer") }.not_to change(OutboundClick, :count)
+    expect { get outbound_path(listing, dates), headers: browser_headers.except("Referer") }.not_to change(OutboundClick, :count)
 
-    expect(response.location).to eq("https://www.booking.com/hotel/hr/sample.html")
+    expect(response.location).to start_with("https://www.booking.com/hotel/hr/sample.html?")
   end
 
   it "redirects but does not count a click by a script or crawler" do
     [ browser_headers.merge("User-Agent" => "python-requests/2.32.3"),
       browser_headers.except("Accept-Language"),
       browser_headers.except("Sec-Fetch-Mode") ].each do |headers|
-      expect { get outbound_path(listing), headers: }.not_to change(OutboundClick, :count)
+      expect { get outbound_path(listing, dates), headers: }.not_to change(OutboundClick, :count)
       expect(response).to have_http_status(:found)
     end
   end
 
   it "records whether the link was marked by the page's script, and redirects both the same way" do
-    get outbound_path(listing, marked: 1), headers: browser_headers
+    get outbound_path(listing, dates.merge(marked: 1)), headers: browser_headers
     expect(OutboundClick.last.marked).to be(true)
     marked_location = response.location
 
-    get outbound_path(listing), headers: browser_headers
+    get outbound_path(listing, dates), headers: browser_headers
     expect(OutboundClick.last.marked).to be(false)
     expect(response.location).to eq(marked_location)
     expect(marked_location).not_to include("marked")

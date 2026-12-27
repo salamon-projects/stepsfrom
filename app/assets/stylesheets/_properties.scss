@@ -296,6 +296,17 @@
     }
   }
 
+  // The sites compared, before the dates are known: names only, no links.
+  &__sites {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   // Opens the calendar (stay_fields.js); a jump to the date field without JS.
   &__dates {
     display: flex;

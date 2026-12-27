@@ -451,7 +451,20 @@
     var calendars = [];
     Array.prototype.forEach.call(document.querySelectorAll("input[data-calendar]"), function (startInput) {
       var endInput = startInput.form && startInput.form.querySelector('input[name="check_out"]');
-      if (endInput) calendars.push(new Calendar(startInput, endInput));
+      if (!endInput) return;
+      var calendar = new Calendar(startInput, endInput);
+      calendars.push(calendar);
+
+      // A form that is only for prices (data-needs-dates) opens the calendar
+      // at the missing date instead of being sent without it.
+      if (!startInput.form.hasAttribute("data-needs-dates")) return;
+      startInput.form.addEventListener("submit", function (event) {
+        if (startInput.value && endInput.value) return;
+        event.preventDefault();
+        var missing = startInput.value ? "end" : "start";
+        calendar.triggers[missing].scrollIntoView({ block: "center" });
+        calendar.open(missing);
+      });
     });
 
     // "Add dates" prompts next to offers open the page's calendar (unfolding

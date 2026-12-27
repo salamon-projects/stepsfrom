@@ -117,18 +117,18 @@ RSpec.describe "Public pages" do
     it "links offers through the outbound redirect, marked sponsored" do
       listing = create(:listing, property: hotel)
 
-      get destination_path(destination)
+      get destination_path(destination, stay_params)
 
       document = Nokogiri::HTML(response.body)
       link = document.at_css("a.offer__link")
-      expect(link["href"]).to eq(outbound_path(listing))
+      expect(link["href"]).to eq(outbound_path(listing, stay_params))
       expect(link["rel"]).to include("sponsored")
     end
 
     it "says an unchecked automatic link searches for the stay rather than opening it" do
       create(:listing, property: hotel, generator: "stay22", url: Affiliate::Stay22.listing_url(hotel, "booking"))
 
-      get property_path(hotel)
+      get property_path(hotel, stay_params)
 
       document = Nokogiri::HTML(response.body)
       expect(document.at_css(".offers__heading").text).to eq("Look it up on Booking.com")

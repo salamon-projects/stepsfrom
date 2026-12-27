@@ -4,12 +4,14 @@ class OutboundController < ApplicationController
   # Logged as an OutboundClick instead.
   skip_after_action :record_page_view
 
-  # A listing whose button is not shown (the site does not have the
-  # property) goes back to the property page, uncounted, never to the site.
+  # Our pages offer these links only for a stay, so one without valid dates
+  # is an old or collected link (bots follow thousands of them a day): it
+  # goes back to the property page, uncounted. So does a listing whose button
+  # is not shown (the site does not have the property).
   def show
     listing = Listing.active.includes(:property).find(params[:listing_id])
     response.set_header("X-Robots-Tag", "noindex, nofollow")
-    return redirect_to property_path(listing.property) unless listing.shown?
+    return redirect_to property_path(listing.property) unless listing.shown? && current_stay
 
     record_click(listing)
     redirect_to Affiliate::LinkBuilder.new(listing, current_stay).url, allow_other_host: true
@@ -19,9 +21,10 @@ class OutboundController < ApplicationController
   # position), offered when no booking site is known to have it.
   def nearby
     listing = Listing.active.where(generator: "stay22").includes(property: :destination).find(params[:listing_id])
-    record_click(listing)
-
     response.set_header("X-Robots-Tag", "noindex, nofollow")
+    return redirect_to property_path(listing.property) unless current_stay
+
+    record_click(listing)
     url = Affiliate::Stay22.outbound_url(listing.url, stay: current_stay,
                                                       campaign: listing.property.destination&.slug)
     redirect_to url, allow_other_host: true
