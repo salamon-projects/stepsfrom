@@ -38,8 +38,6 @@
         %h2.booking-panel__title Compare booking sites
         = form_with url: property_path(@property), method: :get, class: "filter-form filter-form--compact", data: { needs_dates: true } do
           = render "shared/stay_fields", stay: @stay
-          - if @stay.nil? && params.key?(:check_in)
-            %p.form-error{ role: "alert" }= t("offers.dates_missing")
           .field.field--submit
             = submit_tag "Check prices", name: nil, class: "button button--primary"
         = render "shared/offers", offers: @offers

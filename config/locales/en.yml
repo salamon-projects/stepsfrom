@@ -114,8 +114,6 @@ en:
     per_night: "%{price} per night"
     saving: "%{amount} cheaper than the highest price we found"
     add_dates: Add dates to see prices
-    dates_first: The booking links appear once you choose your dates.
-    dates_missing: Choose your check-in and check-out dates first.
     direct_booking: You book directly with the site. We never add a fee.
     checked_ago: checked %{time} ago
     prices_loading: Getting live prices for your dates — this page updates in a few seconds.

@@ -244,11 +244,8 @@ not change.
 
 ## Affiliate links
 
-Pages show the buttons only once the visitor has given valid dates; until then the
-offers name the booking sites and prompt for dates, and "Check prices" opens the
-calendar at the missing date (`data-needs-dates`, `stay_fields.js`). Bots collect and follow every
-`/go` link but do not fill in dates, so a `/go` request without a valid stay is sent
-back to the property page and not logged.
+"Check prices" without dates opens the calendar at the missing date
+(`data-needs-dates`, `stay_fields.js`); the buttons themselves work without dates.
 
 Buttons go through `/go/:listing_id`. That route logs the click (provider, dates and
 source page, no IP address) and redirects to the booking site with the visitor's

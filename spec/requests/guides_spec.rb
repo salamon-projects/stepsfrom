@@ -91,13 +91,13 @@ RSpec.describe "Guides" do
       listing = create(:listing, property: amfora)
       create(:listing, :expedia, property: amfora, active: false)
 
-      dates = { check_in: (Date.current + 30).iso8601, check_out: (Date.current + 33).iso8601, adults: 2 }
-      get guide_path(guide_slug, dates)
+      get guide_path(guide_slug)
 
       links = document.css(".guide-ranking__list a.offer__link")
-      expect(links.map { |link| link["href"] }).to eq([ outbound_path(listing, dates) ])
+      expect(links.map { |link| link["href"] }).to eq([ outbound_path(listing) ])
       expect(links.first["rel"]).to eq("sponsored nofollow noopener")
       expect(links.first["target"]).to eq("_blank")
+      expect(document.at_css("a.offers__dates")["href"]).to eq("#check_in")
       expect(response.body).to include("We may earn a commission")
     end
 
@@ -187,13 +187,12 @@ RSpec.describe "Guides" do
     end
 
     it "ignores an invalid stay and says what is wrong" do
-      create(:listing, property: amfora)
+      listing = create(:listing, property: amfora)
 
       get guide_path(guide_slug, check_in: (check_in + 3).iso8601, check_out: check_in.iso8601, adults: 2)
 
       expect(response).to have_http_status(:ok)
-      expect(document.at_css(".guide-ranking__list a.offer__link")).to be_nil
-      expect(document.at_css(".guide-ranking__list a.offers__dates")).to be_present
+      expect(document.at_css(".guide-ranking__list a.offer__link")["href"]).to eq(outbound_path(listing))
       expect(document.at_css(".guide-stay .form-error")).to be_present
       expect(document.at_css(".guide-stay__current")).to be_nil
     end

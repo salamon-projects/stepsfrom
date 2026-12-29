@@ -85,9 +85,8 @@ RSpec.describe "Admin booking links" do
 
     patch missing_admin_booking_link_path(listing)
     expect(listing.reload).to have_attributes(ota_status: "missing", match_source: "admin")
-    dates = { check_in: (Date.current + 30).iso8601, check_out: (Date.current + 33).iso8601, adults: 2 }
-    get property_path(riva, dates)
-    expect(Nokogiri::HTML(response.body).css("a.offer__link").map { |link| link["href"] }).to eq([ nearby_outbound_path(listing, dates) ])
+    get property_path(riva)
+    expect(Nokogiri::HTML(response.body).css("a.offer__link").map { |link| link["href"] }).to eq([ nearby_outbound_path(listing) ])
 
     patch reset_admin_booking_link_path(listing)
     expect(listing.reload).to have_attributes(ota_status: "unreviewed", match_source: nil, candidate_url: nil)
