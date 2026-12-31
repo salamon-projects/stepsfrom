@@ -16,7 +16,7 @@ gem "dartsass-rails"
 # HAML templates
 gem "haml-rails", "~> 3.0"
 # Pagination
-gem "pagy", "~> 43.8"
+gem "pagy", "~> 43.9"
 
 # Reads the booking-site link audit (OtaLinks::AuditImport); not a default gem since Ruby 3.4.
 gem "csv"
